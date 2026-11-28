@@ -158,8 +158,7 @@ end
         @test_throws BayesianNetworks.UnknownVariableError infer(m, :Occupancy;
                                                                  evidence=Dict(:Nope => :x))
         @test_throws BayesianNetworks.UnknownStateError infer(m, :Occupancy;
-                                                              evidence=Dict(:Climate =>
-                                                                                :arid))
+                                                              evidence=Dict(:Climate => :arid))
         # posterior as a dictionary
         pd = posterior(m, :Occupancy; evidence=ev)
         @test pd isa Dict{Symbol,Float64}
@@ -348,8 +347,8 @@ end
                       mechanisms=[:A => (), :B => (:A,), :C => (:B,)])
         bm = BayesModel(bn)
         bm = bind_cpt(bm, :A => [1 // 3, 2 // 3])
-        bm = bind_cpt(bm, :B => [3 // 4 1 // 4; 1 // 5 4 // 5])
-        bm = bind_cpt(bm, :C => [2 // 3 1 // 3; 1 // 6 5 // 6])
+        bm = bind_cpt(bm, :B => [3//4 1//4; 1//5 4//5])
+        bm = bind_cpt(bm, :C => [2//3 1//3; 1//6 5//6])
         fg = compile(bm; exact=true)
         @test fg isa FactorGraph{Rational{BigInt}}
         p_c, _ = infer(bm, :C; exact=true)
