@@ -40,7 +40,7 @@ function _model_kernels(m::BayesModel; atol::Real=BayesianNetworks.DEFAULT_ATOL)
 end
 
 """
-    compile(m::BayesModel, backend=FactorGraphBackend(); atol=DEFAULT_ATOL) -> FactorGraph
+    compile(m::BayesModel, backend=FactorGraphBackend(); atol=DEFAULT_ATOL, exact=false) -> FactorGraph
 
 Compile a closed `BayesianNetworks.BayesModel` with full semantics to a
 [`FactorGraph`](@ref): for every mechanism `kappa_X(x | p_1, ..., p_k)` the
@@ -58,6 +58,9 @@ not part of the factor graph (it is applied by [`infer`](@ref)).
 
 `atol` is forwarded to semantic validation, so rounded CPTs can be evaluated
 with the same normalization tolerance used when they were bound or read.
+When `exact = true`, every factor table is promoted to `Rational{BigInt}` so
+that exact inference backends (such as [`VariableElimination`](@ref)) preserve
+exact rational probabilities without rounding to `Float64`.
 Throws [`CompileError`](@ref) naming the offending variables when the model is
 open or a mechanism has no kernel, and the exceptions of
 `BayesianNetworks.validate` for structural or binding problems.
@@ -79,15 +82,16 @@ julia> fg.provenance[1]
 ```
 """
 function compile(m::BayesModel, ::FactorGraphBackend=FactorGraphBackend();
-                 atol::Real=BayesianNetworks.DEFAULT_ATOL)
+                 atol::Real=BayesianNetworks.DEFAULT_ATOL, exact::Bool=false)
     kernels, order, parent_names, mechanism = _model_kernels(m; atol=atol)
-    factors = Factor{Float64}[]
+    T = exact ? Rational{BigInt} : Float64
+    factors = Factor{T}[]
     provenance = Any[]
     for x in order
         f = Factor(kernels[x], parent_names[x], x)
-        push!(factors, _convert_factor(Float64, f))
+        push!(factors, _convert_factor(T, f))
         name, id = mechanism[x]
         push!(provenance, (variable=x, mechanism=name, id=id))
     end
-    return FactorGraph{Float64}(factors, provenance)
+    return FactorGraph{T}(factors, provenance)
 end

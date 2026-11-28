@@ -149,8 +149,9 @@ true
 function infer(m::BayesModel, query::AbstractVector{Symbol};
                evidence=Dict{Symbol,Symbol}(),
                backend::InferenceBackend=VariableElimination(),
-               atol::Real=BayesianNetworks.DEFAULT_ATOL)
-    fg = compile(m; atol=atol)
+               atol::Real=BayesianNetworks.DEFAULT_ATOL,
+               exact::Bool=false)
+    fg = compile(m; atol=atol, exact=exact)
     ev = _model_evidence(m, evidence)
     _check_labels(m, query, ev)
     # An empty query returns the unnormalised mass (ADR 0011), which may be tiny or negative.

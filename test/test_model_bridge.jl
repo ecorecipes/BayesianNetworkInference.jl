@@ -158,7 +158,8 @@ end
         @test_throws BayesianNetworks.UnknownVariableError infer(m, :Occupancy;
                                                                  evidence=Dict(:Nope => :x))
         @test_throws BayesianNetworks.UnknownStateError infer(m, :Occupancy;
-                                                              evidence=Dict(:Climate => :arid))
+                                                              evidence=Dict(:Climate =>
+                                                                                :arid))
         # posterior as a dictionary
         pd = posterior(m, :Occupancy; evidence=ev)
         @test pd isa Dict{Symbol,Float64}
@@ -340,5 +341,26 @@ end
         sa = ancestral_sample(a, 5000; rng=MersenneTwister(11))
         @test all(sa[:either][i] == :yes for i in 1:5000 if sa[:lung][i] == :yes)
         @test isapprox(empirical_marginal(sa, :dysp), infer(a, :dysp)[1]; atol=0.03)
+    end
+
+    @testset "exact rational compilation and variable elimination" begin
+        bn = bayesnet(:A => [:a0, :a1], :B => [:b0, :b1], :C => [:c0, :c1];
+                      mechanisms=[:A => (), :B => (:A,), :C => (:B,)])
+        bm = BayesModel(bn)
+        bm = bind_cpt(bm, :A => [1 // 3, 2 // 3])
+        bm = bind_cpt(bm, :B => [3 // 4 1 // 4; 1 // 5 4 // 5])
+        bm = bind_cpt(bm, :C => [2 // 3 1 // 3; 1 // 6 5 // 6])
+        fg = compile(bm; exact=true)
+        @test fg isa FactorGraph{Rational{BigInt}}
+        p_c, _ = infer(bm, :C; exact=true)
+        @test eltype(p_c.table) == Rational{BigInt}
+        # Hand calculation: P(B=b0) = 1/3*3/4 + 2/3*1/5 = 1/4 + 2/15 = 23/60
+        # P(C=c0) = 23/60 * 2/3 + 37/60 * 1/6 = 46/180 + 37/360 = 129/360 = 43/120
+        @test p_c.table == [43 // 120, 77 // 120]
+        p_a_given_c0, _ = infer(bm, :A; evidence=Dict(:C => :c0), exact=true)
+        @test eltype(p_a_given_c0.table) == Rational{BigInt}
+        # P(A=a0, C=c0) = 1/3 * (3/4*2/3 + 1/4*1/6) = 1/3 * (1/2 + 1/24) = 13/72
+        # P(A=a0 | C=c0) = (13/72) / (43/120) = 65/129
+        @test p_a_given_c0.table == [65 // 129, 64 // 129]
     end
 end
