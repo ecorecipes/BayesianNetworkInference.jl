@@ -15,9 +15,9 @@ SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
 TreeWidthSolver = "7d267fc5-9ace-409f-a54c-cd2374872a55"
 
 [sources]
-FiniteKernels = {path = "../FiniteKernels.jl"}
-BayesianNetworks = {path = "../BayesianNetworks.jl"}
-BayesianNetworkFormats = {path = "../BayesianNetworkFormats.jl"}
+BayesianNetworkFormats = {url = "https://github.com/ecorecipes/BayesianNetworkFormats.jl"}
+BayesianNetworks = {url = "https://github.com/ecorecipes/BayesianNetworks.jl"}
+FiniteKernels = {url = "https://github.com/ecorecipes/FiniteKernels.jl"}
 
 [compat]
 AMD = "0.5"
@@ -32,7 +32,7 @@ Random = "1"
 SparseArrays = "1"
 Test = "1"
 TreeWidthSolver = "0.3"
-julia = "1.12"
+julia = "1.13"
 
 [extras]
 BayesianNetworkFormats = "590d4596-919e-4d5f-b4a5-097a6400eab8"

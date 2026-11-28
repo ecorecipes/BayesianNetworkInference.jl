@@ -12,21 +12,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: BayesianNetworkInference.jl
-      - uses: actions/checkout@v4
-        with:
-          repository: ecorecipes/FiniteKernels.jl
-          path: FiniteKernels.jl
-      - uses: actions/checkout@v4
-        with:
-          repository: ecorecipes/BayesianNetworkFormats.jl
-          path: BayesianNetworkFormats.jl
-      - uses: actions/checkout@v4
-        with:
-          repository: ecorecipes/BayesianNetworks.jl
-          path: BayesianNetworks.jl
       - uses: julia-actions/setup-julia@v2
         with:
-          version: '1.12'
+          version: '1.13'
       - uses: julia-actions/cache@v2
         with:
           cache-compiled: 'true'

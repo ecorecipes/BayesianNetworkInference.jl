@@ -121,18 +121,15 @@ and starts after factor compilation rather than certifying that compiler.
 
 ## Installation
 
-The ecosystem packages are not registered. Install this package and its ecosystem
-dependencies by URL, in dependency order:
+The ecosystem packages are not registered; they are resolved through GitHub URL `[sources]`
+entries (Julia ≥ 1.13), so one command installs this package and its dependencies:
 
 ```julia
 using Pkg
-Pkg.add(url="https://github.com/ecorecipes/FiniteKernels.jl")
-Pkg.add(url="https://github.com/ecorecipes/BayesianNetworkFormats.jl")
-Pkg.add(url="https://github.com/ecorecipes/BayesianNetworks.jl")
 Pkg.add(url="https://github.com/ecorecipes/BayesianNetworkInference.jl")
 ```
 
-Requires Julia ≥ 1.12.
+Requires Julia ≥ 1.13.
 
 ## Quick Start
 

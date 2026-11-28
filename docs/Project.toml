@@ -7,10 +7,10 @@ DocumenterCitations = "daee34ce-89f3-4625-b898-19384cb65244"
 FiniteKernels = "2ee73795-50db-4096-9573-22982ed4949b"
 
 [sources]
+BayesianNetworkFormats = {url = "https://github.com/ecorecipes/BayesianNetworkFormats.jl"}
 BayesianNetworkInference = {path = ".."}
-BayesianNetworks = {path = "../../BayesianNetworks.jl"}
-BayesianNetworkFormats = {path = "../../BayesianNetworkFormats.jl"}
-FiniteKernels = {path = "../../FiniteKernels.jl"}
+BayesianNetworks = {url = "https://github.com/ecorecipes/BayesianNetworks.jl"}
+FiniteKernels = {url = "https://github.com/ecorecipes/FiniteKernels.jl"}
 
 [compat]
 Documenter = "1"

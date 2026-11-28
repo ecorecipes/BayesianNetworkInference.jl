@@ -13,8 +13,8 @@ TreeWidthSolver (all hard dependencies -- AMD and TreeWidthSolver back the `AMDO
 and Random from the standard library. BayesianNetworkFormats is only a
 test/docs/vignette dependency, for `fixture_path`. It has no Catlab in its
 dependency graph since ADR 0009: `MarkovCategories` was dropped when `evaluate` became this
-package's own function. Sibling packages are expected at `../<Name>.jl` (see `[sources]` in Project.toml,
-`vignettes/Project.toml` and `docs/Project.toml`; the CI jobs check all three siblings out).
+package's own function. Ecosystem dependencies are resolved via GitHub URL `[sources]`
+entries in `Project.toml`, `vignettes/Project.toml` and `docs/Project.toml` (Julia ≥ 1.13).
 
 ## Invariants that must not be broken
 

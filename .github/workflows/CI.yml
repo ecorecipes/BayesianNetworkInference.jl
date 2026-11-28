@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: ['1.12', '1']
+        version: ['1.13', '1']
         os: [ubuntu-latest]
         include:
           - version: '1'
@@ -27,18 +27,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: BayesianNetworkInference.jl
-      - uses: actions/checkout@v4
-        with:
-          repository: ecorecipes/FiniteKernels.jl
-          path: FiniteKernels.jl
-      - uses: actions/checkout@v4
-        with:
-          repository: ecorecipes/BayesianNetworkFormats.jl
-          path: BayesianNetworkFormats.jl
-      - uses: actions/checkout@v4
-        with:
-          repository: ecorecipes/BayesianNetworks.jl
-          path: BayesianNetworks.jl
       - uses: julia-actions/setup-julia@v2
         with:
           version: ${{ matrix.version }}
@@ -100,18 +88,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: BayesianNetworkInference.jl
-      - uses: actions/checkout@v4
-        with:
-          repository: ecorecipes/FiniteKernels.jl
-          path: FiniteKernels.jl
-      - uses: actions/checkout@v4
-        with:
-          repository: ecorecipes/BayesianNetworkFormats.jl
-          path: BayesianNetworkFormats.jl
-      - uses: actions/checkout@v4
-        with:
-          repository: ecorecipes/BayesianNetworks.jl
-          path: BayesianNetworks.jl
       - uses: julia-actions/setup-julia@v2
         with:
           version: '1'
@@ -119,16 +95,7 @@ jobs:
         with:
           cache-compiled: 'true'
       - name: Install dependencies
-        run: |
-          julia --project=BayesianNetworkInference.jl/docs -e '
-            using Pkg
-            Pkg.develop([
-              PackageSpec(path="FiniteKernels.jl"),
-              PackageSpec(path="BayesianNetworkFormats.jl"),
-              PackageSpec(path="BayesianNetworks.jl"),
-              PackageSpec(path="BayesianNetworkInference.jl"),
-            ])
-            Pkg.instantiate()'
+        run: julia --project=BayesianNetworkInference.jl/docs -e 'using Pkg; Pkg.instantiate()'
       - name: Build and deploy docs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
