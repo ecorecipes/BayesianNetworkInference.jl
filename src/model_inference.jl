@@ -111,11 +111,11 @@ Throws [`CompileError`](@ref) (or a `BayesianNetworks` exception) when the
 model cannot be compiled, `BayesianNetworks.UnknownVariableError` for a query
 or evidence variable the model does not have and `BayesianNetworks.UnknownStateError`
 for an evidence state its variable does not have (as `BayesianNetworks.marginal`
-does; ADR 0015), [`ScopeError`](@ref) for a repeated query variable or a query
+does), [`ScopeError`](@ref) for a repeated query variable or a query
 variable that also carries evidence, and `BayesianNetworks.ImpossibleEvidenceError` for a
 non-empty query when the evidence has probability exactly zero, as
 `BayesianNetworks.marginal` does. Evidence whose binary64 mass underflows is
-answered by the exact fallback, each cell correctly rounded (ADR 0014, ADR 0016). When the model holds tolerated
+answered by the exact fallback, each cell correctly rounded. When the model holds tolerated
 entries in `[-atol, 0)`, one of them lies on a configuration consistent with the evidence
 whose other entries are all nonzero, and either the evidence mass is within the tolerance
 budget `(1 + atol)^n - 1` of zero or a cell of the posterior is negative,

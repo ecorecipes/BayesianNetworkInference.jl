@@ -43,8 +43,8 @@ using FiniteKernels
 ## Factors versus kernels
 
 `FiniteKernels.jl` represents a conditional probability table as a
-`FiniteKernel`, a morphism with a fixed input/output partition and a
-normalisation invariant. Inference works instead with `Factor`s:
+`FiniteKernel`, a stochastic kernel with a fixed input/output partition
+and a normalisation invariant. Inference works instead with `Factor`s:
 unnormalised tensors over an ordered scope, closed under pointwise
 product and summation. The two types are distinct on purpose, and the
 conversion is explicit.
@@ -321,7 +321,7 @@ isapprox(empirical_marginal(samples, :dysp), p_dysp; atol=0.02)
 ## From a model file to a posterior
 
 The factors above were assembled by hand. `BayesianNetworks.jl` builds
-the same kind of network as a `BayesModel` (structure as an ACSet,
+the same kind of network as a `BayesModel` (graph structure and
 kernels bound to mechanisms), reads it from the file formats of
 `BayesianNetworkFormats.jl`, and evaluates it by brute force. `compile`
 turns a model into a `FactorGraph`, one factor per mechanism with scope

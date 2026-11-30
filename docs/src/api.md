@@ -149,13 +149,13 @@ tornado
 ## Exceptions
 
 Every exception type this package defines subtypes [`InferenceError`](@ref), which
-subtypes BayesianNetworks.jl's root `BayesNetError` (ADR 0013), so a `catch` on either
+subtypes BayesianNetworks.jl's root `BayesNetError`, so a `catch` on either
 root covers them. Typed errors of the lower packages pass through unchanged, and their
 roots are re-exported. From BayesianNetworks.jl: the root `BayesNetError`, the union
 `AnyBayesNetError`, which catches every typed exception of the ecosystem, and
 `ImpossibleEvidenceError`, the one error every posterior entry point raises for evidence
-of probability exactly zero (ADR 0012), and `IndeterminatePosteriorError` for a posterior
-left to tolerated rounding (ADR 0014); they are documented in the BayesianNetworks.jl
+of probability exactly zero, and `IndeterminatePosteriorError` for a posterior
+left to tolerated rounding; they are documented in the BayesianNetworks.jl
 API reference. From FiniteKernels.jl, whose errors the factor API raises for an unknown
 label and the kernel conversion raises for a factor that is not a kernel: the root
 `FiniteKernelsError` and its five types `InvalidAxisError`, `KernelShapeError`,

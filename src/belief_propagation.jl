@@ -14,7 +14,7 @@ seeing the latest messages). A fixed point on a feasible tree has the exact
 marginals; a finite tolerance is not itself a marginal-error bound.
 `check_evidence=true` first uses exact variable elimination to check global
 evidence feasibility, potentially at exponential cost; it is the only exact
-computation belief propagation ever runs (ADR 0011). Without that opt-in,
+computation belief propagation ever runs. Without that opt-in,
 local zero-support errors are detected but global feasibility is not certified.
 [`BPDiagnostics`](@ref) reports both convergence and whether evidence was checked.
 Throws `ArgumentError` for parameters outside these ranges.

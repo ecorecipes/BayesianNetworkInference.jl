@@ -87,7 +87,7 @@ when they are d-separated by it), and equal to the entropy reduction
 Throws [`ScopeError`](@ref) if `x == y`, if either variable carries evidence,
 or if either is unknown to a factor graph; on the model method an unknown variable is
 `BayesianNetworks.UnknownVariableError` and an unknown evidence state
-`BayesianNetworks.UnknownStateError`, as for [`infer`](@ref) (ADR 0015).
+`BayesianNetworks.UnknownStateError`, as for [`infer`](@ref).
 """
 function mutual_information(fg::FactorGraph, x::Symbol, y::Symbol;
                             evidence::AbstractDict{Symbol,Symbol}=Dict{Symbol,Symbol}(),
@@ -139,7 +139,7 @@ uncertainty that observing `X` would remove on average.
 Variables carrying evidence, and the target itself, are skipped;
 `variables` restricts the ranking to a chosen list. A variable d-separated
 from the target by the evidence scores exactly zero. On the model method an unknown
-target or listed variable is `BayesianNetworks.UnknownVariableError` (ADR 0015); on the
+target or listed variable is `BayesianNetworks.UnknownVariableError`; on the
 factor-graph method it is [`ScopeError`](@ref).
 
 A sensitivity ranking describes the model, not the world: it says which
@@ -208,7 +208,7 @@ possible state is omitted. The evidence itself is checked first: if it is
 impossible, `ImpossibleEvidenceError` is thrown rather than an empty table
 returned. On the model method an unknown `target` or listed variable is
 `BayesianNetworks.UnknownVariableError` and an unknown `state`
-`BayesianNetworks.UnknownStateError` (ADR 0015); on the factor-graph method they are
+`BayesianNetworks.UnknownStateError`; on the factor-graph method they are
 [`ScopeError`](@ref) and `FiniteKernels`' `InvalidAxisError`. The model method asks for the
 base query and every finding, whose mass can be far smaller than the evidence's, under the
 rule for tolerated entries of the model-level [`infer`](@ref), and raises

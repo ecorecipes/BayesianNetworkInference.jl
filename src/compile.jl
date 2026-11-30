@@ -45,8 +45,8 @@ end
 Compile a closed `BayesianNetworks.BayesModel` with full semantics to a
 [`FactorGraph`](@ref): for every mechanism `kappa_X(x | p_1, ..., p_k)` the
 factor `Factor(kernel(m, X), parents, X)` with scope `unique((p_1, ..., p_k, X))`
-(parents in `input_position` order) and the diagonal of the parents-first table `cpt(k)`
-(ADR 0002). Factors are listed in topological order of their targets, so
+(parents in `input_position` order) and the diagonal of the parents-first table `cpt(k)`.
+Factors are listed in topological order of their targets, so
 [`variables`](@ref)`(fg)` is a topological order of the model, and
 `fg.provenance[i]` is the named tuple `(variable, mechanism, id)` with the
 target, the mechanism name and its part id.

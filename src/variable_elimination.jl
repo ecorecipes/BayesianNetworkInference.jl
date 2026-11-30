@@ -29,7 +29,7 @@ interaction graph of the conditioned factors). `exact_fallback` is true when the
 not trusted -- a binary64 evidence mass that is not a normal positive number, a product of
 nonzero values below `floatmin`, or an integer or rational product, sum or quotient that
 overflowed its element type -- and the posterior was recomputed in exact arithmetic and
-correctly rounded to Float64 (ADR 0014, ADR 0016).
+correctly rounded to Float64.
 """
 struct InferenceDiagnostics
     order::Vector{Symbol}
@@ -214,7 +214,7 @@ tables are computed in checked arithmetic, never wrapped. The posterior is
 then recomputed in exact arithmetic, every entry at its exact value whatever the graph's
 element type, each cell rounded once to the Float64 nearest the
 exact posterior of the graph as bound, and returned, as a `Factor{Float64}`, with
-`diagnostics.exact_fallback == true` (ADR 0014, ADR 0016). A model with tolerated entries
+`diagnostics.exact_fallback == true`. A model with tolerated entries
 in `[-atol, 0)` raises `BayesianNetworks.IndeterminatePosteriorError` when a posterior cell
 comes out negative, or when the exact fallback is needed. An empty `query` returns the mass
 in the graph's own element type, so an integer mass that overflows it is a

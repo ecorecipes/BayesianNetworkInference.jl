@@ -179,7 +179,7 @@ evidence.
 
 On the model method, a `target` or evidence variable the model does not have is
 `BayesianNetworks.UnknownVariableError`, and a case state its variable does not have
-is `BayesianNetworks.UnknownStateError` (ADR 0015). On the factor-graph method these
+is `BayesianNetworks.UnknownStateError`. On the factor-graph method these
 are [`ScopeError`](@ref) and `FiniteKernels`' `InvalidAxisError`. Either method
 throws `BayesianNetworks.ImpossibleEvidenceError`, carrying
 the failing case's merged evidence, if a case's evidence has probability
@@ -909,10 +909,6 @@ that "does the network beat always predicting the prior?" can be answered.
 defaults to the last state of the target. `bins` and `floor` are passed to
 [`calibration_curve`](@ref) and [`log_score`](@ref). The model method applies the rule for
 tolerated entries to every case, as [`predict`](@ref) does.
-
-This function is unrelated to `CategoricalBayesianNetworks.evaluate`, which
-interprets a categorical expression in FinStoch; `using` both packages needs
-the name qualified.
 
 ```jldoctest
 julia> using BayesianNetworks, Random

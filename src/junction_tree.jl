@@ -526,7 +526,7 @@ no single clique contained it. `exact_fallback` is true when the run was not
 trusted -- a binary64 evidence mass that was not a normal positive number, a product of
 nonzero values below `floatmin` on the way, or an integer or rational product, sum or
 quotient that overflowed its element type -- and the posterior was recomputed in exact
-arithmetic, each cell correctly rounded (ADR 0014, ADR 0016): by recalibrating the tree,
+arithmetic, each cell correctly rounded: by recalibrating the tree,
 or, for a query that no clique contains, by variable elimination's own exact fallback.
 
 [`infer`](@ref) with the [`JunctionTree`](@ref) backend always returns this
@@ -660,7 +660,7 @@ The posterior `P(clique | evidence)` of every clique of the junction tree of
 as normalised factors whose scopes are the cliques minus the evidence
 variables. Throws `BayesianNetworks.ImpossibleEvidenceError` if the evidence
 has probability exactly zero; a binary64 mass that underflowed is recomputed in exact
-arithmetic and each belief correctly rounded (ADR 0014, ADR 0016).
+arithmetic and each belief correctly rounded.
 """
 function clique_beliefs(fg::FactorGraph;
                         evidence::AbstractDict{Symbol,Symbol}=Dict{Symbol,Symbol}(),

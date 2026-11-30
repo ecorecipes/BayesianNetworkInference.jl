@@ -25,7 +25,7 @@
 Abstract supertype of every exception that BayesianNetworkInference defines:
 [`ScopeError`](@ref), [`ShapeError`](@ref), [`CompileError`](@ref),
 [`FactorDomainError`](@ref), [`FactorEntryError`](@ref) and [`TraceLimitError`](@ref). It subtypes `BayesianNetworks`' `BayesNetError`, the root
-of `BayesianNetworks` and of every package built on it (ADR 0013). A root marks the
+of `BayesianNetworks` and of every package built on it. A root marks the
 dependency tier that introduced an error, not a kind of failure, so a `catch` on
 `BayesNetError` covers these errors too.
 
@@ -34,7 +34,7 @@ package adds nothing to a typed error of a lower package, that error passes thro
 unchanged:
 
 - `BayesianNetworks`' `ImpossibleEvidenceError`, for evidence of probability exactly
-  zero, from every posterior entry point (ADRs 0012 and 0014), and its
+  zero, from every posterior entry point, and its
   `IndeterminatePosteriorError`, when tolerated negative entries leave the posterior
   undetermined;
 - the exceptions of `BayesianNetworks.validate`, from [`compile`](@ref) and the
@@ -123,7 +123,7 @@ end
 """
     FactorDomainError(backend, vars, index, value)
 
-A factor entry that `backend`'s arithmetic cannot take (ADR 0015). The entry is valid in a
+A factor entry that `backend`'s arithmetic cannot take. The entry is valid in a
 factor graph, which accepts finite entries down to `-atol` ([`FactorEntryError`](@ref)
 otherwise), but this backend needs more:
 
@@ -137,7 +137,7 @@ otherwise), but this backend needs more:
 - `:stable_decision_elimination` (InfluenceDiagrams' exact decision elimination) needs
   finite, nonnegative probabilities, since exact arithmetic does not accept tolerated
   negative entries;
-- `:exact` (the exact fallback of every posterior entry point, ADR 0016) takes every entry
+- `:exact` (the exact fallback of every posterior entry point) takes every entry
   at its exact value -- integers and rationals exactly, IEEE floats and `BigFloat`s at
   their dyadic values -- so it rejects only an entry that has none: a non-finite entry of a
   graph built with `check = false`, or an element type outside those;
@@ -148,8 +148,8 @@ otherwise), but this backend needs more:
   its cell in the result (an empty `index` with a nonempty scope is the total of the
   factor over `vars`, as `normalize` and the junction tree's evidence mass form it), and
   `value` is its exact value. A posterior entry point does not raise it: it recomputes the
-  posterior in exact arithmetic, as it does when it does not trust a binary64 run (ADR
-  0016), so only the factor operations themselves, `calibrate` and an empty query, which
+  posterior in exact arithmetic, as it does when it does not trust a binary64 run, so only
+  the factor operations themselves, `calibrate` and an empty query, which
   return tables of the graph's own type, report it.
 
 `vars` is the factor's scope, `index` the entry's position in its table and `value` the
@@ -180,7 +180,7 @@ end
 """
     TraceLimitError(trace, limit, detail, vars)
 
-An execution trace cannot record this run (ADR 0015). `trace` is the tracing function
+An execution trace cannot record this run. `trace` is the tracing function
 (`:trace_variable_elimination`, or InfluenceDiagrams' `:trace_decision_elimination`),
 `limit` names the limit that was reached and `detail` says why:
 
@@ -190,7 +190,7 @@ An execution trace cannot record this run (ADR 0015). `trace` is the tracing fun
 - `:evidence_underflow`: the binary64 run underflowed -- its evidence mass is not a normal
   positive number, or a product of nonzero values fell below `floatmin` -- and the v1
   profile records Float64 execution, so it cannot fall back to exact arithmetic as the
-  backends do (ADR 0014, ADR 0016).
+  backends do.
 
 `vars` names the factor or variables concerned. These are limits of the trace format, not
 properties of the model: the same query without a trace succeeds.

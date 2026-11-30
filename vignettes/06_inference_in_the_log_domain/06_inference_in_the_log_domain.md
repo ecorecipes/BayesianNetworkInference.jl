@@ -40,8 +40,8 @@ This vignette covers the log-domain layer, which addresses both:
 
 The default backends do not use this layer themselves. When their
 Float64 evidence mass is not a normal positive number, they recompute
-the answer in exact arithmetic and round each cell once (ADR 0014, ADR
-0016). The log domain is the fast opt-in alternative, and the last
+the answer in exact arithmetic and round each cell once. The log domain
+is the fast opt-in alternative, and the last
 section is explicit about what it does *not* promise.
 
 ## Setup
@@ -133,7 +133,7 @@ exact arithmetic and says so in the diagnostics’ `exact_fallback`.
 
 What the subnormal mass would have cost is worth seeing, since the
 backend declines to pay it. An empty query returns the mass as Float64
-computed it, with no exact fallback (ADR 0011), so putting the query
+computed it, with no exact fallback, so putting the query
 variable into the evidence recovers the two cells the backend would
 otherwise have divided, and they can be normalised by hand:
 
@@ -293,7 +293,7 @@ valid entry, but it has no logarithm, so the log backends reject it
 rather than silently producing `NaN`. The default backend accepts it,
 but a posterior cell that comes out negative is not a probability, and
 it refuses to return one rather than clamp it
-(`IndeterminatePosteriorError`, ADR 0014):
+(`IndeterminatePosteriorError`):
 
 ``` julia
 X = FiniteAxis(:X, [:a, :b])

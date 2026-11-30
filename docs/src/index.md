@@ -14,14 +14,14 @@ including models read from Netica, GeNIe, HUGIN, BIF, DSC and UAI files.
 
 ## Factors versus kernels
 
-A `FiniteKernel` is a morphism of FinStoch: it carries an input/output
+A `FiniteKernel` is a stochastic kernel: it carries an input/output
 partition and is normalised over its outputs. A [`Factor`](@ref) is an
 unnormalised tensor over an ordered scope, closed under pointwise product
 (`multiply`) and summation (`marginalize`). The two are different types with
 explicit conversions:
 
 - `Factor(k, inputs, output)` uses first-occurrence scope order and the
-  parents-first table `cpt(k)` (ADR 0002), taking its diagonal when input
+  parents-first table `cpt(k)`, taking its diagonal when input
   slots repeat rather than treating repeated variables as independent axes;
 - `FiniteKernel(f, inputs, outputs)` reorders to outputs-first and checks
   normalisation, throwing `KernelNormalizationError` otherwise.
@@ -146,8 +146,8 @@ package's own, [`ScopeError`](@ref), [`ShapeError`](@ref),
 cannot take, such as a tolerated negative entry in the log domain) and
 [`TraceLimitError`](@ref) (a run that an execution trace cannot record: a cell
 budget, a Float64-only profile, an underflowed evidence mass) subtype [`InferenceError`](@ref), which subtypes `BayesianNetworks`'
-`BayesNetError` (ADR 0013). A name the model does not have is reported by the layer
-that named it (ADR 0015): the methods on a `BayesModel` raise `BayesianNetworks`'
+`BayesNetError`. A name the model does not have is reported by the layer
+that named it: the methods on a `BayesModel` raise `BayesianNetworks`'
 `UnknownVariableError` and `UnknownStateError`, as `BayesianNetworks.marginal` does,
 while the methods on a [`FactorGraph`](@ref) raise `ScopeError` and `FiniteKernels`'
 `InvalidAxisError`. `FiniteKernels`' `KernelNormalizationError`
@@ -158,8 +158,8 @@ and keywords raise `ArgumentError`, which is outside every root.
 
 Evidence of probability exactly zero raises `BayesianNetworks`'
 `ImpossibleEvidenceError`, which this package re-exports, carrying the
-evidence. It is the one zero-mass error of every posterior entry point
-(ADR 0012): variable elimination, brute force, the junction tree, belief
+evidence. It is the one zero-mass error of every posterior entry point:
+variable elimination, brute force, the junction tree, belief
 propagation (a zero message, belief or conditioned scalar, and
 `check_evidence=true`), both log-domain backends, and everything built on them,
 from [`posterior`](@ref) to [`predict`](@ref) and [`tornado`](@ref). It is the
@@ -174,13 +174,13 @@ catch e
 end
 ```
 
-Evidence that is merely rare is answered, not rejected (ADR 0014). A mass that is
+Evidence that is merely rare is answered, not rejected. A mass that is
 zero, subnormal or non-finite in binary64 does not decide impossibility, and a run in
 which a product of nonzero values fell below `floatmin` (subnormal, or rounded to zero)
 is not trusted even when its mass is normal. Variable elimination, the junction tree and
 brute force recompute such a query in exact arithmetic and return it with each cell
-correctly rounded: the Float64 nearest the exact posterior of the graph as bound (ADR
-0016). The diagnostics' `exact_fallback` records it. Only that exact computation may
+correctly rounded: the Float64 nearest the exact posterior of the graph as bound.
+The diagnostics' `exact_fallback` records it. Only that exact computation may
 raise `ImpossibleEvidenceError`, and only for evidence of probability exactly zero.
 Belief propagation does not switch algorithms: it raises the same error for an exactly
 zero message, which on nonnegative factors proves the evidence impossible, and redoes

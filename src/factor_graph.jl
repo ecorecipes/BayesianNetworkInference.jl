@@ -11,7 +11,7 @@ records where `factors[i]` came from (a mechanism or variable id, filled in by
 the model bridge; `nothing` when built by hand).
 
 With `check = true` (the default) every entry must be finite and at least `-atol`,
-else [`FactorEntryError`](@ref): the same contract a `FiniteKernel` has (ADR 0007), since
+else [`FactorEntryError`](@ref): the same contract a `FiniteKernel` has, since
 a factor graph's product is meant to be a measure. The check runs once per graph, not per
 query. Entries in `[-atol, 0)` are tolerated, as rounded tables produce them;
 the log-domain backends still reject them with [`FactorDomainError`](@ref), because

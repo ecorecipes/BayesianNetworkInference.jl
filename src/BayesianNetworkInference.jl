@@ -8,7 +8,7 @@ junction trees.
 The package works on [`FactorGraph`](@ref)s, bags of [`Factor`](@ref)s over
 shared finite variables. Factors are built from `FiniteKernels.FiniteKernel`s
 with `Factor(k, inputs, output)` (scope `(inputs..., output)`, table in the
-parents-first layout of ADR 0002) and converted back with
+parents-first layout) and converted back with
 `FiniteKernel(f, inputs, outputs)`; the two types stay distinct because a
 kernel carries an input/output partition and a normalisation invariant while a
 factor is an unnormalised tensor under pointwise product and summation.

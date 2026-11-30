@@ -16,7 +16,7 @@ variables. A factor with empty scope is a scalar (`table` is a 0-dimensional
 array).
 
 Factors are deliberately distinct from `FiniteKernel`s: a kernel is a
-morphism with an input/output partition and a normalisation invariant, whereas
+stochastic kernel with an input/output partition and a normalisation invariant, whereas
 a factor is an unnormalised tensor closed under pointwise product and
 summation. Convert explicitly with `Factor(k, inputs, output)` and
 `FiniteKernel(f, inputs, outputs)`.
@@ -589,7 +589,7 @@ does for a kernel column that sums to zero. Extends `LinearAlgebra.normalize`,
 as `FiniteKernels` does for kernels.
 
 Posterior entry points never reach that error: they check the evidence mass
-first and throw `BayesianNetworks.ImpossibleEvidenceError` (ADR 0012).
+first and throw `BayesianNetworks.ImpossibleEvidenceError`.
 
 Integer and rational element types are summed and divided exactly: a total, or a
 rational quotient, that the element type cannot hold is a [`FactorDomainError`](@ref)
