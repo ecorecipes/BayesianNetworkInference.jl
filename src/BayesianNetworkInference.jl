@@ -110,6 +110,11 @@ export Case, Cases, Predictions, predict, baseline, brier_score, log_score,
        EvaluationResult, evaluate
 # Sensitivity analysis
 export entropy, mutual_information, sensitivity, tornado
+# MPE and Marginal MAP
+export mpe, max_product, marginal_map, map_query
+# Chan-Darwiche parameter sensitivity
+export ParameterSensitivityResult, chan_darwiche_distance, chan_darwiche_sensitivity,
+       parameter_sensitivity, sensitivity_bounds, decision_threshold_sensitivity
 # Exceptions (errors.jl): the root and the types this package defines
 export InferenceError, ScopeError, ShapeError, CompileError, FactorDomainError,
        FactorEntryError, TraceLimitError
@@ -147,5 +152,7 @@ include("model_inference.jl")
 include("execution_trace.jl")
 include("scores.jl")
 include("sensitivity.jl")
+include("mpe_map.jl")
+include("parameter_sensitivity.jl")
 
 end # module

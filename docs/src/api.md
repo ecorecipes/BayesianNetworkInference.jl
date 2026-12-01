@@ -144,6 +144,21 @@ entropy
 mutual_information
 sensitivity
 tornado
+ParameterSensitivityResult
+chan_darwiche_distance
+chan_darwiche_sensitivity
+parameter_sensitivity
+sensitivity_bounds
+decision_threshold_sensitivity
+```
+
+## MPE and Marginal MAP
+
+```@docs
+mpe
+max_product
+marginal_map
+map_query
 ```
 
 ## Exceptions
