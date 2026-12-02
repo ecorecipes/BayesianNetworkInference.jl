@@ -35,36 +35,52 @@ julia> marginalize(f, :B).table
  1.0
 ```
 """
-struct Factor{T<:Real}
+struct Factor{T <: Real}
     vars::Vector{Symbol}
     axes::Vector{FiniteAxis}
     table::Array{T}
-    function Factor{T}(vars::AbstractVector{Symbol}, axes::AbstractVector{FiniteAxis},
-                       table::Array{T}) where {T<:Real}
+    function Factor{T}(
+            vars::AbstractVector{Symbol}, axes::AbstractVector{FiniteAxis},
+            table::Array{T}
+        ) where {T <: Real}
         n = length(vars)
         length(axes) == n ||
             throw(ShapeError(:Factor, "one axis per scope variable", n, length(axes)))
         ndims(table) == n ||
-            throw(ShapeError(:Factor, "table rank must equal the scope length", n,
-                             ndims(table)))
+            throw(
+            ShapeError(
+                :Factor, "table rank must equal the scope length", n,
+                ndims(table)
+            )
+        )
         allunique(vars) ||
             throw(ScopeError(:Factor, "scope variables must be unique", collect(vars)))
         for i in 1:n
             axes[i].name == vars[i] ||
-                throw(ScopeError(:Factor,
-                                 "axis $(repr(axes[i].name)) does not carry the name of scope variable $(repr(vars[i]))",
-                                 [vars[i]]))
+                throw(
+                ScopeError(
+                    :Factor,
+                    "axis $(repr(axes[i].name)) does not carry the name of scope variable $(repr(vars[i]))",
+                    [vars[i]]
+                )
+            )
         end
         expected = Tuple(map(length, axes))
         size(table) == expected ||
-            throw(ShapeError(:Factor, "table size must match the axis lengths", expected,
-                             size(table)))
+            throw(
+            ShapeError(
+                :Factor, "table size must match the axis lengths", expected,
+                size(table)
+            )
+        )
         return new{T}(collect(Symbol, vars), collect(FiniteAxis, axes), table)
     end
 end
 
-function Factor(vars::AbstractVector{Symbol}, axes::AbstractVector{FiniteAxis},
-                table::AbstractArray{T}) where {T<:Real}
+function Factor(
+        vars::AbstractVector{Symbol}, axes::AbstractVector{FiniteAxis},
+        table::AbstractArray{T}
+    ) where {T <: Real}
     return Factor{T}(vars, axes, convert(Array{T}, table))
 end
 function Factor(axes::AbstractVector{FiniteAxis}, table::AbstractArray{<:Real})
@@ -73,8 +89,10 @@ end
 Factor(axis::FiniteAxis, table::AbstractArray{<:Real}) = Factor([axis], table)
 
 # Internal constructor for results whose invariants hold by construction.
-function _factor(vars::Vector{Symbol}, axes::Vector{FiniteAxis},
-                 table::Array{T}) where {T<:Real}
+function _factor(
+        vars::Vector{Symbol}, axes::Vector{FiniteAxis},
+        table::Array{T}
+    ) where {T <: Real}
     return Factor{T}(vars, axes, table)
 end
 
@@ -83,7 +101,7 @@ end
 
 The multiplicative identity: a scalar factor with empty scope and value one.
 """
-function unit_factor(::Type{T}=Float64) where {T<:Real}
+function unit_factor(::Type{T} = Float64) where {T <: Real}
     return _factor(Symbol[], FiniteAxis[], fill(one(T)))
 end
 
@@ -100,7 +118,7 @@ Base.length(f::Factor) = length(f.table)
 Base.eltype(::Type{Factor{T}}) where {T} = T
 Base.eltype(::Factor{T}) where {T} = T
 
-_division_type(::Type{T}) where {T<:Real} = typeof(one(T) / one(T))
+_division_type(::Type{T}) where {T <: Real} = typeof(one(T) / one(T))
 
 """
     axis(f::Factor, var::Symbol) -> FiniteAxis
@@ -174,9 +192,13 @@ function _union_axes(f::Factor, g::Factor, operation::Symbol)
             push!(vars, v)
             push!(axes, a)
         elseif axes[i] != a
-            throw(ShapeError(operation,
-                             "factors disagree about the states of $(repr(v))",
-                             axes[i].labels, a.labels))
+            throw(
+                ShapeError(
+                    operation,
+                    "factors disagree about the states of $(repr(v))",
+                    axes[i].labels, a.labels
+                )
+            )
         end
     end
     return vars, axes
@@ -224,8 +246,8 @@ _checked(::Type{<:Rational{<:Base.BitInteger}}) = true
 # where two factors of the narrow one cannot overflow, and is Base's product (the same
 # reduced fraction) whenever it fits.
 @inline _mul(x, y) = (x * y, false)
-@inline _mul(x::T, y::T) where {T<:Base.BitInteger} = Base.Checked.mul_with_overflow(x, y)
-function _mul(x::Rational{T}, y::Rational{T}) where {T<:Base.BitInteger}
+@inline _mul(x::T, y::T) where {T <: Base.BitInteger} = Base.Checked.mul_with_overflow(x, y)
+function _mul(x::Rational{T}, y::Rational{T}) where {T <: Base.BitInteger}
     W = Rational{widen(T)}
     p = convert(W, x) * convert(W, y)
     _fits(Rational{T}, p) || return zero(Rational{T}), true
@@ -237,7 +259,7 @@ _exact(x::Integer) = BigInt(x)
 _exact(x::Rational) = Rational{BigInt}(x)
 
 # Whether the exact value `x` is a value of the element type `T`.
-_fits(::Type{T}, x::Integer) where {T<:Base.BitInteger} = typemin(T) <= x <= typemax(T)
+_fits(::Type{T}, x::Integer) where {T <: Base.BitInteger} = typemin(T) <= x <= typemax(T)
 _fits(::Type{Rational{T}}, x::Integer) where {T} = typemin(T) <= x <= typemax(T)
 function _fits(::Type{Rational{T}}, x::Rational) where {T}
     return typemin(T) <= numerator(x) <= typemax(T) && denominator(x) <= typemax(T)
@@ -246,7 +268,7 @@ end
 # The element type of a sum of entries of type `T` (Base's `sum` widens the small
 # integers to `Int`), and an entry's value in a type in which such a sum is exact.
 _sum_type(::Type{T}) where {T} = typeof(Base.add_sum(zero(T), zero(T)))
-_widened(::Type{R}, x) where {R<:Base.BitInteger} = widen(convert(R, x))
+_widened(::Type{R}, x) where {R <: Base.BitInteger} = widen(convert(R, x))
 _widened(::Type{<:Rational}, x) = Rational{BigInt}(x)
 
 # The overflow report of `operation` at `index` (in the scope `vars`) whose exact value is
@@ -283,8 +305,10 @@ end
 # in that order. The layouts that the products of elimination and calibration mostly have
 # -- both operands contiguous, or one of them constant, along the innermost axis -- get loops
 # of their own, which vectorise. Returns whether a product overflowed (`_mul`).
-@inline function _product_block!(out::Vector, o::Int, a::Vector, ai::Int, sa::Int, ta::Int,
-                                 b::Vector, bi::Int, sb::Int, tb::Int, n::Int, m::Int)
+@inline function _product_block!(
+        out::Vector, o::Int, a::Vector, ai::Int, sa::Int, ta::Int,
+        b::Vector, bi::Int, sb::Int, tb::Int, n::Int, m::Int
+    )
     overflow = false
     if sa == 1 && sb == 1
         @inbounds for j in 0:(m - 1)
@@ -334,8 +358,10 @@ end
 # is still the one product `a[ai] * b[bi]` at its own two offsets, written once, so the table
 # is the same, bit for bit. Returns whether a product overflowed an integer or rational
 # element type (`_mul`), in which case `out` is not the product.
-function _product_into!(out::Vector, sz::Vector{Int}, a::Vector, as::Vector{Int},
-                        b::Vector, bs::Vector{Int})
+function _product_into!(
+        out::Vector, sz::Vector{Int}, a::Vector, as::Vector{Int},
+        b::Vector, bs::Vector{Int}
+    )
     msz, mas, mbs = _merged_axes(sz, as, bs)
     d = length(msz)
     d == 0 && return _product_block!(out, 0, a, 1, 0, 0, b, 1, 0, 0, 1, 1)
@@ -347,7 +373,7 @@ function _product_into!(out::Vector, sz::Vector{Int}, a::Vector, as::Vector{Int}
     bi = 1
     o = 0
     overflow = false
-    @inbounds while true
+    return @inbounds while true
         overflow |= _product_block!(out, o, a, ai, sa, ta, b, bi, sb, tb, n, m)
         o += block
         k = 3
@@ -368,8 +394,10 @@ end
 # The first cell of the product whose exact value its element type cannot hold, found by
 # walking the cells in order when `_product_into!` reported an overflow; `nothing` if none
 # does (`_mul` is a pure function, so this walk's verdict is the kernel's).
-function _product_overflow(vars, sz::Vector{Int}, a::Vector, as::Vector{Int}, b::Vector,
-                           bs::Vector{Int})
+function _product_overflow(
+        vars, sz::Vector{Int}, a::Vector, as::Vector{Int}, b::Vector,
+        bs::Vector{Int}
+    )
     pos = zeros(Int, length(sz))
     ai = 1
     bi = 1
@@ -400,8 +428,10 @@ function _converted(::Type{T}, f::Factor) where {T}
     t = vec(f.table)
     out = Vector{T}(undef, length(t))
     for i in eachindex(t)
-        _fits(T, t[i]) || return _overflow(:multiply, f.vars,
-                                           Tuple(CartesianIndices(size(f.table))[i]), t[i])
+        _fits(T, t[i]) || return _overflow(
+            :multiply, f.vars,
+            Tuple(CartesianIndices(size(f.table))[i]), t[i]
+        )
         out[i] = convert(T, t[i])
     end
     return out
@@ -432,7 +462,7 @@ multiply(f::Factor) = f
 function multiply(f::Factor, g::Factor, h::Factor, hs::Factor...)
     return multiply(multiply(f, g), h, hs...)
 end
-function multiply(fs::AbstractVector{F}) where {F<:Factor}
+function multiply(fs::AbstractVector{F}) where {F <: Factor}
     isempty(fs) && return unit_factor(_table_type(F))
     return reduce(multiply, fs)
 end
@@ -441,11 +471,17 @@ Base.:*(f::Factor, g::Factor) = multiply(f, g)
 # The element type of a vector of factors (`Float64` when the vector does not fix one), so
 # that an empty product is the unit of the right type. (One method: Julia ranks
 # `::Type{<:Factor}` above `::Type{Factor{T}} where T` for `Factor{Float32}`.)
-_table_type(::Type{F}) where {F<:Factor} = F isa DataType ? eltype(F) : Float64
+function _table_type(::Type{F}) where {F <: Factor}
+    if F isa DataType
+        T = eltype(F)
+        T isa Type{<:Real} && isconcretetype(T) && return T
+    end
+    return Float64
+end
 
 # `multiply`, returning the `FactorDomainError` of a product that overflows an integer or
 # rational element type instead of throwing it.
-function _product(f::Factor{S}, g::Factor{U}) where {S,U}
+function _product(f::Factor{S}, g::Factor{U}) where {S, U}
     vars, axes = _union_axes(f, g, :multiply)
     T = promote_type(S, U)
     a = _operand(T, f)
@@ -469,7 +505,7 @@ function _reduce_out(op, name::Symbol, f::Factor, vars)
     isempty(vars) && return f
     dims = Tuple(_positions(f, name, vars))
     keep = setdiff(1:ndims(f), dims)
-    t = dropdims(op(f.table; dims=dims); dims=dims)
+    t = dropdims(op(f.table; dims = dims); dims = dims)
     return _factor(f.vars[keep], f.axes[keep], t)
 end
 
@@ -502,12 +538,14 @@ function _marginal(f::Factor{T}, vars) where {T}
     dims = Tuple(_positions(f, :marginalize, vars))
     keep = setdiff(1:ndims(f), dims)
     R = _sum_type(T)
-    wide = dropdims(sum(x -> _widened(R, x), f.table; dims=dims); dims=dims)
+    wide = dropdims(sum(x -> _widened(R, x), f.table; dims = dims); dims = dims)
     flat = vec(wide)
     i = findfirst(x -> !_fits(R, x), flat)
     i === nothing ||
-        return _overflow(:marginalize, f.vars[keep],
-                         Tuple(CartesianIndices(size(wide))[i]), flat[i])
+        return _overflow(
+        :marginalize, f.vars[keep],
+        Tuple(CartesianIndices(size(wide))[i]), flat[i]
+    )
     return _factor(f.vars[keep], f.axes[keep], convert(Array{R}, wide))
 end
 
@@ -544,7 +582,7 @@ whose maximum is `NaN` has no maximizer and raises an `ArgumentError`.
 function argmax_table(f::Factor, var::Symbol)
     d = _position(f, :argmax_table, var)
     labs = f.axes[d].labels
-    idx = dropdims(mapslices(row -> _first_maximizer(row, var), f.table; dims=d); dims=d)
+    idx = dropdims(mapslices(row -> _first_maximizer(row, var), f.table; dims = d); dims = d)
     return map(i -> labs[i], idx)
 end
 
@@ -570,10 +608,12 @@ Slice `f` at the observed labels of every scope variable that appears in
 ignored. Throws `FiniteKernels.InvalidAxisError` for a label the variable
 does not have.
 """
-function condition(f::Factor, evidence::AbstractDict{Symbol,Symbol})
+function condition(f::Factor, evidence::AbstractDict{Symbol, Symbol})
     any(v -> haskey(evidence, v), f.vars) || return f
-    idx = ntuple(i -> haskey(evidence, f.vars[i]) ?
-                      label_index(f.axes[i], evidence[f.vars[i]]) : Colon(), ndims(f))
+    idx = ntuple(
+        i -> haskey(evidence, f.vars[i]) ?
+            label_index(f.axes[i], evidence[f.vars[i]]) : Colon(), ndims(f)
+    )
     keep = [i for i in 1:ndims(f) if !haskey(evidence, f.vars[i])]
     t = f.table[idx...]
     table = t isa AbstractArray ? t : fill(t)
@@ -623,7 +663,7 @@ function _quotients!(table::Array, f::Factor, s)
     table .= f.table ./ s
     return _factor(f.vars, f.axes, table)
 end
-function _quotients!(table::Array{Rational{T}}, f::Factor, s) where {T<:Base.BitInteger}
+function _quotients!(table::Array{Rational{T}}, f::Factor, s) where {T <: Base.BitInteger}
     total = Rational{BigInt}(s)
     t = vec(f.table)
     out = vec(table)
@@ -644,8 +684,12 @@ permutation of `scope(f)` ([`ScopeError`](@ref) otherwise).
 """
 function reorder(f::Factor, vars::AbstractVector{Symbol})
     length(vars) == length(f.vars) ||
-        throw(ScopeError(:reorder, "expected a permutation of the scope $(f.vars)",
-                         collect(vars)))
+        throw(
+        ScopeError(
+            :reorder, "expected a permutation of the scope $(f.vars)",
+            collect(vars)
+        )
+    )
     perm = _positions(f, :reorder, vars)
     perm == 1:length(perm) && return f
     return _factor(f.vars[perm], f.axes[perm], permutedims(f.table, perm))
@@ -668,11 +712,19 @@ labels. Throws [`ShapeError`](@ref) unless `k` has one output axis and
 """
 function Factor(k::FiniteKernel, inputs::AbstractVector{Symbol}, output::Symbol)
     ndims(k.codom) == 1 ||
-        throw(ShapeError(:Factor, "kernel must have exactly one output axis", 1,
-                         ndims(k.codom)))
+        throw(
+        ShapeError(
+            :Factor, "kernel must have exactly one output axis", 1,
+            ndims(k.codom)
+        )
+    )
     ndims(k.dom) == length(inputs) ||
-        throw(ShapeError(:Factor, "one input name per kernel input axis", ndims(k.dom),
-                         length(inputs)))
+        throw(
+        ShapeError(
+            :Factor, "one input name per kernel input axis", ndims(k.dom),
+            length(inputs)
+        )
+    )
     axes = FiniteAxis[FiniteAxis(v, labels(a)) for (v, a) in zip(inputs, k.dom.axes)]
     push!(axes, FiniteAxis(output, labels(k.codom.axes[1])))
     table = isempty(inputs) ? k.table : cpt(k)
@@ -684,8 +736,12 @@ function Factor(k::FiniteKernel, inputs::AbstractVector{Symbol}, output::Symbol)
     for (v, ax) in zip(names, axes)
         expected = unique_axes[positions[v]]
         labels(ax) == labels(expected) ||
-            throw(ShapeError(:Factor, "repeated slots of $(repr(v)) need identical states",
-                             labels(expected), labels(ax)))
+            throw(
+            ShapeError(
+                :Factor, "repeated slots of $(repr(v)) need identical states",
+                labels(expected), labels(ax)
+            )
+        )
     end
     diagonal = Array{eltype(table)}(undef, Tuple(length.(unique_axes)))
     for I in CartesianIndices(diagonal)
@@ -704,16 +760,20 @@ is checked for normalisation over the outputs, throwing
 `FiniteKernels.KernelNormalizationError` if some input configuration does not sum
 to one. `inputs` and `outputs` together must be a permutation of `scope(f)`.
 """
-function FiniteKernels.FiniteKernel(f::Factor, inputs::AbstractVector{Symbol},
-                                    outputs::AbstractVector{Symbol};
-                                    atol::Real=BayesianNetworks.DEFAULT_ATOL)
+function FiniteKernels.FiniteKernel(
+        f::Factor, inputs::AbstractVector{Symbol},
+        outputs::AbstractVector{Symbol};
+        atol::Real = BayesianNetworks.DEFAULT_ATOL
+    )
     g = reorder(f, vcat(collect(outputs), collect(inputs)))
     no = length(outputs)
     dom = FiniteSpace(g.axes[(no + 1):end])
     codom = FiniteSpace(g.axes[1:no])
-    return FiniteKernel(dom, codom, g.table; check=true, atol=atol)
+    return FiniteKernel(dom, codom, g.table; check = true, atol = atol)
 end
-function FiniteKernels.FiniteKernel(f::Factor, inputs::AbstractVector{Symbol},
-                                    output::Symbol; kwargs...)
+function FiniteKernels.FiniteKernel(
+        f::Factor, inputs::AbstractVector{Symbol},
+        output::Symbol; kwargs...
+    )
     return FiniteKernel(f, inputs, [output]; kwargs...)
 end

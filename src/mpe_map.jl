@@ -10,13 +10,13 @@ function _log_max_out(source::_LogFactor, variable::Symbol)
     bp = argmax_table(f, variable)
     reduced = maximize(f, variable)
     return _center_log(reduced, source.log_scale),
-           (variable=variable, scope=copy(reduced.vars), axes=copy(reduced.axes), table=bp)
+        (variable = variable, scope = copy(reduced.vars), axes = copy(reduced.axes), table = bp)
 end
 
 function _log_product!(factors::Vector{_LogFactor})
     isempty(factors) && return _LogFactor(unit_factor(Float64), 0.0)
     # Sort stably by ndims to keep intermediate tables small, mirroring `_product!`.
-    ordered = sort(factors; by=f -> ndims(f.factor), alg=MergeSort)
+    ordered = sort(factors; by = f -> ndims(f.factor), alg = MergeSort)
     acc = ordered[1]
     for i in 2:length(ordered)
         acc = _log_multiply(acc, ordered[i])
@@ -25,7 +25,7 @@ function _log_product!(factors::Vector{_LogFactor})
 end
 
 # Evaluate the direct linear product of all factor tables at a complete assignment.
-function _joint_prob_at(fg::FactorGraph, assignment::Dict{Symbol,Symbol})
+function _joint_prob_at(fg::FactorGraph, assignment::Dict{Symbol, Symbol})
     p = 1.0
     for f in fg.factors
         idx = ntuple(i -> label_index(f.axes[i], assignment[f.vars[i]]), ndims(f))
@@ -37,9 +37,11 @@ end
 
 # Run log-domain max-product variable elimination over `elim_vars` with exact
 # back-pointers, given already-conditioned `_LogFactor`s.
-function _max_product_eliminate(factors::Vector{_LogFactor},
-                                elim_vars::Vector{Symbol},
-                                fg_axes::Dict{Symbol,FiniteAxis})
+function _max_product_eliminate(
+        factors::Vector{_LogFactor},
+        elim_vars::Vector{Symbol},
+        fg_axes::Dict{Symbol, FiniteAxis}
+    )
     cur = copy(factors)
     backpointers = NamedTuple[]
     sizehint!(backpointers, length(elim_vars))
@@ -57,9 +59,13 @@ function _max_product_eliminate(factors::Vector{_LogFactor},
         if isempty(touching)
             # Variable unconstrained by remaining factors: pick its first state.
             first_label = first(fg_axes[v].labels)
-            push!(backpointers,
-                  (variable=v, scope=Symbol[], axes=FiniteAxis[],
-                   table=fill(first_label)))
+            push!(
+                backpointers,
+                (
+                    variable = v, scope = Symbol[], axes = FiniteAxis[],
+                    table = fill(first_label),
+                )
+            )
             continue
         end
         prod_f = _log_product!(touching)
@@ -74,14 +80,18 @@ function _max_product_eliminate(factors::Vector{_LogFactor},
     return log_prob, backpointers
 end
 
-function _backtrack_assignment!(assignment::Dict{Symbol,Symbol},
-                                backpointers::Vector{NamedTuple})
+function _backtrack_assignment!(
+        assignment::Dict{Symbol, Symbol},
+        backpointers::Vector{NamedTuple}
+    )
     for bp in Iterators.reverse(backpointers)
         if isempty(bp.scope)
             assignment[bp.variable] = bp.table[]
         else
-            idx = ntuple(i -> label_index(bp.axes[i], assignment[bp.scope[i]]),
-                         length(bp.scope))
+            idx = ntuple(
+                i -> label_index(bp.axes[i], assignment[bp.scope[i]]),
+                length(bp.scope)
+            )
             assignment[bp.variable] = bp.table[idx...]
         end
     end
@@ -117,11 +127,13 @@ On a `BayesModel`, merges explicit `evidence` into `BayesianNetworks.evidence(m)
 entries win) and raises `UnknownVariableError` / `UnknownStateError` for invalid names.
 Throws `BayesianNetworks.ImpossibleEvidenceError` when the evidence has probability zero.
 """
-function mpe(fg::FactorGraph,
-             evidence::AbstractDict{Symbol,Symbol}=Dict{Symbol,Symbol}();
-             order::EliminationStrategy=MinFill(),
-             normalize::Bool=false)
-    ev = Dict{Symbol,Symbol}(evidence)
+function mpe(
+        fg::FactorGraph,
+        evidence::AbstractDict{Symbol, Symbol} = Dict{Symbol, Symbol}();
+        order::EliminationStrategy = MinFill(),
+        normalize::Bool = false
+    )
+    ev = Dict{Symbol, Symbol}(evidence)
     _check_query(fg, Symbol[], ev)
     log_factors = _LogFactor[_as_log_factor(condition(f, ev)) for f in fg.factors]
     plain_cond = Factor[f.factor for f in log_factors]
@@ -139,7 +151,7 @@ function mpe(fg::FactorGraph,
     _backtrack_assignment!(assignment, backpointers)
 
     if normalize && !isempty(ev)
-        log_z = log_evidence_probability(fg; evidence=ev, order=order)
+        log_z = log_evidence_probability(fg; evidence = ev, order = order)
         log_z == -Inf && _impossible(ev)
         log_prob = log_prob - log_z
         prob = exp(log_prob)
@@ -147,23 +159,27 @@ function mpe(fg::FactorGraph,
         direct = _joint_prob_at(fg, assignment)
         prob = (direct > 0.0 && isfinite(direct)) ? direct : exp(log_prob)
     end
-    return (assignment=assignment, probability=prob, log_probability=log_prob)
+    return (assignment = assignment, probability = prob, log_probability = log_prob)
 end
 
-function mpe(fg::FactorGraph,
-             evidence::Union{AbstractVector{<:Pair{Symbol,Symbol}},Pair{Symbol,Symbol}};
-             kwargs...)
+function mpe(
+        fg::FactorGraph,
+        evidence::Union{AbstractVector{<:Pair{Symbol, Symbol}}, Pair{Symbol, Symbol}};
+        kwargs...
+    )
     return mpe(fg, _evidence_dict(evidence); kwargs...)
 end
 
-function mpe(m::BayesModel, evidence=Dict{Symbol,Symbol}();
-             order::EliminationStrategy=MinFill(),
-             normalize::Bool=false,
-             atol::Real=BayesianNetworks.DEFAULT_ATOL)
-    fg = compile(m; atol=atol)
+function mpe(
+        m::BayesModel, evidence = Dict{Symbol, Symbol}();
+        order::EliminationStrategy = MinFill(),
+        normalize::Bool = false,
+        atol::Real = BayesianNetworks.DEFAULT_ATOL
+    )
+    fg = compile(m; atol = atol)
     ev = _model_evidence(m, evidence)
     _check_labels(m, Symbol[], ev)
-    return mpe(fg, ev; order=order, normalize=normalize)
+    return mpe(fg, ev; order = order, normalize = normalize)
 end
 
 """
@@ -173,7 +189,7 @@ end
 Alias for [`mpe`](@ref): exact Most Probable Explanation by max-product variable
 elimination with back-pointers.
 """
-max_product(x, evidence=Dict{Symbol,Symbol}(); kwargs...) = mpe(x, evidence; kwargs...)
+max_product(x, evidence = Dict{Symbol, Symbol}(); kwargs...) = mpe(x, evidence; kwargs...)
 
 """
     marginal_map(fg::FactorGraph, query_vars, evidence = Dict{Symbol,Symbol}();
@@ -201,23 +217,29 @@ maps each variable in `query_vars` to its optimal MAP state, `probability` is ``
 logarithm. Throws `BayesianNetworks.ImpossibleEvidenceError` when the evidence has
 probability zero.
 """
-function marginal_map(fg::FactorGraph, query_vars::AbstractVector{Symbol},
-                      evidence::AbstractDict{Symbol,Symbol}=Dict{Symbol,Symbol}();
-                      order::EliminationStrategy=MinFill(),
-                      normalize::Bool=false)
-    ev = Dict{Symbol,Symbol}(evidence)
+function marginal_map(
+        fg::FactorGraph, query_vars::AbstractVector{Symbol},
+        evidence::AbstractDict{Symbol, Symbol} = Dict{Symbol, Symbol}();
+        order::EliminationStrategy = MinFill(),
+        normalize::Bool = false
+    )
+    ev = Dict{Symbol, Symbol}(evidence)
     q = collect(Symbol, query_vars)
     _check_query(fg, q, ev)
 
     if isempty(q)
-        log_z = log_evidence_probability(fg; evidence=ev, order=order)
+        log_z = log_evidence_probability(fg; evidence = ev, order = order)
         log_z == -Inf && _impossible(ev)
         if normalize && !isempty(ev)
-            return (assignment=Dict{Symbol,Symbol}(), probability=1.0,
-                    log_probability=0.0)
+            return (
+                assignment = Dict{Symbol, Symbol}(), probability = 1.0,
+                log_probability = 0.0,
+            )
         end
-        return (assignment=Dict{Symbol,Symbol}(), probability=exp(log_z),
-                log_probability=log_z)
+        return (
+            assignment = Dict{Symbol, Symbol}(), probability = exp(log_z),
+            log_probability = log_z,
+        )
     end
 
     # Phase 1: sum-product elimination over all non-MAP unobserved variables Z = V \ (Q ∪ E).
@@ -244,7 +266,7 @@ function marginal_map(fg::FactorGraph, query_vars::AbstractVector{Symbol},
     max_order = if isempty(q_vars_present)
         copy(q)
     else
-        q_fg = FactorGraph(plain_q; check=false)
+        q_fg = FactorGraph(plain_q; check = false)
         ord_q = elimination_order(q_fg, _restrict_for_subset(order, q_vars_present))
         for v in q
             v in ord_q || push!(ord_q, v)
@@ -255,17 +277,17 @@ function marginal_map(fg::FactorGraph, query_vars::AbstractVector{Symbol},
     log_prob, backpointers = _max_product_eliminate(cur, max_order, fg.axes)
     log_prob == -Inf && _impossible(ev)
 
-    assignment = Dict{Symbol,Symbol}()
+    assignment = Dict{Symbol, Symbol}()
     _backtrack_assignment!(assignment, backpointers)
     # Keep strictly query_vars in assignment.
-    q_assign = Dict{Symbol,Symbol}(v => assignment[v] for v in q)
+    q_assign = Dict{Symbol, Symbol}(v => assignment[v] for v in q)
 
     if normalize && !isempty(ev)
-        log_z = log_evidence_probability(fg; evidence=ev, order=order)
+        log_z = log_evidence_probability(fg; evidence = ev, order = order)
         log_z == -Inf && _impossible(ev)
         log_prob = log_prob - log_z
     end
-    return (assignment=q_assign, probability=exp(log_prob), log_probability=log_prob)
+    return (assignment = q_assign, probability = exp(log_prob), log_probability = log_prob)
 end
 
 _restrict_for_subset(strategy::EliminationStrategy, ::Vector{Symbol}) = strategy
@@ -274,31 +296,41 @@ function _restrict_for_subset(strategy::UserOrder, subset::Vector{Symbol})
     return UserOrder([v for v in strategy.vars if v in sub])
 end
 
-function marginal_map(fg::FactorGraph, query_vars::AbstractVector{Symbol},
-                      evidence::Union{AbstractVector{<:Pair{Symbol,Symbol}},
-                                      Pair{Symbol,Symbol}};
-                      kwargs...)
+function marginal_map(
+        fg::FactorGraph, query_vars::AbstractVector{Symbol},
+        evidence::Union{
+            AbstractVector{<:Pair{Symbol, Symbol}},
+            Pair{Symbol, Symbol},
+        };
+        kwargs...
+    )
     return marginal_map(fg, query_vars, _evidence_dict(evidence); kwargs...)
 end
 
-function marginal_map(fg::FactorGraph, query_var::Symbol,
-                      evidence=Dict{Symbol,Symbol}(); kwargs...)
+function marginal_map(
+        fg::FactorGraph, query_var::Symbol,
+        evidence = Dict{Symbol, Symbol}(); kwargs...
+    )
     return marginal_map(fg, [query_var], evidence; kwargs...)
 end
 
-function marginal_map(m::BayesModel, query_vars::AbstractVector{Symbol},
-                      evidence=Dict{Symbol,Symbol}();
-                      order::EliminationStrategy=MinFill(),
-                      normalize::Bool=false,
-                      atol::Real=BayesianNetworks.DEFAULT_ATOL)
-    fg = compile(m; atol=atol)
+function marginal_map(
+        m::BayesModel, query_vars::AbstractVector{Symbol},
+        evidence = Dict{Symbol, Symbol}();
+        order::EliminationStrategy = MinFill(),
+        normalize::Bool = false,
+        atol::Real = BayesianNetworks.DEFAULT_ATOL
+    )
+    fg = compile(m; atol = atol)
     ev = _model_evidence(m, evidence)
     _check_labels(m, query_vars, ev)
-    return marginal_map(fg, query_vars, ev; order=order, normalize=normalize)
+    return marginal_map(fg, query_vars, ev; order = order, normalize = normalize)
 end
 
-function marginal_map(m::BayesModel, query_var::Symbol,
-                      evidence=Dict{Symbol,Symbol}(); kwargs...)
+function marginal_map(
+        m::BayesModel, query_var::Symbol,
+        evidence = Dict{Symbol, Symbol}(); kwargs...
+    )
     return marginal_map(m, [query_var], evidence; kwargs...)
 end
 
@@ -308,6 +340,6 @@ end
 
 Alias for [`marginal_map`](@ref): exact Marginal MAP inference over `query_vars`.
 """
-function map_query(x, query_vars, evidence=Dict{Symbol,Symbol}(); kwargs...)
+function map_query(x, query_vars, evidence = Dict{Symbol, Symbol}(); kwargs...)
     return marginal_map(x, query_vars, evidence; kwargs...)
 end

@@ -53,9 +53,9 @@
         fgh = multiply(f, g, h)
         m = marginalize(fgh, [:B])
         @test scope(m) == [:A, :C]
-        @test m.table ≈ dropdims(sum(fgh.table; dims=2); dims=2)
+        @test m.table ≈ dropdims(sum(fgh.table; dims = 2); dims = 2)
         @test marginalize(fgh, :B) == m
-        @test marginalize(fgh, [:C, :A]).table ≈ vec(sum(fgh.table; dims=(1, 3)))
+        @test marginalize(fgh, [:C, :A]).table ≈ vec(sum(fgh.table; dims = (1, 3)))
         all_out = marginalize(fgh, [:A, :B, :C])
         @test scope(all_out) == Symbol[] && all_out.table[] ≈ sum(fgh.table)
         @test marginalize(fgh, Symbol[]) === fgh
@@ -67,7 +67,7 @@
             @test mm.table[i, k] ≈ sum(f.table[i, j] * g.table[j, k] for j in 1:3)
         end
         mx = maximize(fgh, [:B])
-        @test mx.table ≈ dropdims(maximum(fgh.table; dims=2); dims=2)
+        @test mx.table ≈ dropdims(maximum(fgh.table; dims = 2); dims = 2)
         @test maximize(fgh, :C) == maximize(fgh, [:C])
         am = argmax_table(fgh, :B)
         @test size(am) == (2, 2)
@@ -82,7 +82,7 @@
         @test argmax_table(Factor(a, [0.0, -0.0]), :A)[] == first(a.labels)
         @test argmax_table(Factor(a, [0.5, 0.5]), :A)[] == first(a.labels)
         @test argmax_table(Factor([a, b], [-0.0 1.0 0.0; 0.0 1.0 -0.0]), :A) ==
-              fill(first(a.labels), 3)
+            fill(first(a.labels), 3)
         # A row containing NaN has no maximizer.
         @test_throws ArgumentError argmax_table(Factor(a, [NaN, 1.0]), :A)
     end
@@ -121,15 +121,21 @@
         @test_throws ScopeError reorder(f, [:A, :A])
         @test isapprox(f, r) && f == r
         @test !(f == g)
-        @test !isapprox(f, Factor([a, b], f.table .+ 1e-3))
-        @test isapprox(f, Factor([a, b], f.table .+ 1e-3); atol=1e-2)
+        @test !isapprox(f, Factor([a, b], f.table .+ 1.0e-3))
+        @test isapprox(f, Factor([a, b], f.table .+ 1.0e-3); atol = 1.0e-2)
     end
 
     @testset "kernel <-> factor round trip" begin
         # the same table as before, written without `|>` so that the yas
         # formatter leaves the expression alone
-        rows = permutedims(reshape([0.9, 0.1, 0.2, 0.8, 0.5, 0.5, 0.3, 0.7, 0.6, 0.4, 0.1,
-                                    0.9], 2, 3, 2), (2, 3, 1))
+        rows = permutedims(
+            reshape(
+                [
+                    0.9, 0.1, 0.2, 0.8, 0.5, 0.5, 0.3, 0.7, 0.6, 0.4, 0.1,
+                    0.9,
+                ], 2, 3, 2
+            ), (2, 3, 1)
+        )
         k = cpt([a, b], c, permutedims(reshape(rows, 3, 2, 2), (2, 1, 3)))
         fk = Factor(k, [:A, :B], :C)
         @test scope(fk) == [:A, :B, :C]
@@ -139,7 +145,7 @@
         fr = Factor(k, [:P, :Q], :R)
         @test scope(fr) == [:P, :Q, :R] && axis(fr, :P).labels == [:a0, :a1]
         # sums to one over the child
-        @test all(sum(fk.table; dims=3) .≈ 1)
+        @test all(sum(fk.table; dims = 3) .≈ 1)
         # no-input kernels reuse the table
         s = cpt(a, [0.3, 0.7])
         fs = Factor(s, :A)
@@ -229,7 +235,7 @@ end
         vars, axes = BayesianNetworkInference._union_axes(f, g, :test)
         sz = Tuple(length(a) for a in axes)
         broadcast_table = BayesianNetworkInference._broadcastable(f, vars, sz) .*
-                          BayesianNetworkInference._broadcastable(g, vars, sz)
+            BayesianNetworkInference._broadcastable(g, vars, sz)
         @test multiply(f, g).table ≈ broadcast_table
         compared += 1
     end
@@ -265,18 +271,22 @@ end
         fv = shuffle(rng, randsubseq(rng, names, 0.5))
         gv = shuffle(rng, randsubseq(rng, names, 0.5))
         mk(vs) = FiniteAxis[FiniteAxis(v, [Symbol(v, i) for i in 1:card[v]]) for v in vs]
-        S, U = rand(rng,
-                    [(Float64, Float64), (Float64, Float64), (Float32, Float64),
-                     (Int, Float64), (Bool, Float64), (Float32, Float32)])
+        S, U = rand(
+            rng,
+            [
+                (Float64, Float64), (Float64, Float64), (Float32, Float64),
+                (Int, Float64), (Bool, Float64), (Float32, Float32),
+            ]
+        )
         function draw(T, n)
             return T === Bool ? rand(rng, Bool, n) :
-                   T === Int ? rand(rng, 0:9, n) :
-                   T.(rand(rng, n) .* 10.0 .^ rand(rng, -3:3, n))
+                T === Int ? rand(rng, 0:9, n) :
+                T.(rand(rng, n) .* 10.0 .^ rand(rng, -3:3, n))
         end
         fa, ga = mk(fv), mk(gv)
         fsz, gsz = Tuple(length(a) for a in fa), Tuple(length(a) for a in ga)
-        f = Factor(fv, fa, reshape(draw(S, prod(fsz; init=1)), fsz))
-        g = Factor(gv, ga, reshape(draw(U, prod(gsz; init=1)), gsz))
+        f = Factor(fv, fa, reshape(draw(S, prod(fsz; init = 1)), fsz))
+        g = Factor(gv, ga, reshape(draw(U, prod(gsz; init = 1)), gsz))
         want_vars, want = reference_multiply(f, g)
         got = multiply(f, g)
         @test got.vars == want_vars
@@ -290,7 +300,7 @@ end
         msz, mas, mbs = BNI._merged_axes(sz, as, bs)
         if !isempty(msz)
             key = mas[1] == mbs[1] == 1 ? :contiguous :
-                  (mas[1] == 0 || mbs[1] == 0) ? :constant : :strided
+                (mas[1] == 0 || mbs[1] == 0) ? :constant : :strided
             layouts[key] += 1
         end
     end
@@ -313,29 +323,29 @@ end
     x = FiniteAxis(:X, [:x1, :x2])
     y = FiniteAxis(:Y, [:y1, :y2])
     caught(f) =
-        try
-            f()
-            nothing
-        catch e
-            e
-        end
+    try
+        f()
+        nothing
+    catch e
+        e
+    end
     e = caught(() -> multiply(Factor(x, [2^32, 1]), Factor([x, y], [2^32 1; 1 1])))
     @test e isa FactorDomainError && e.backend === :multiply
     @test e.vars == [:X, :Y] && e.index == (1, 1) && e.value == big(2)^64
     @test occursin("overflows", sprint(showerror, e)) &&
-          occursin("18446744073709551616", sprint(showerror, e))
+        occursin("18446744073709551616", sprint(showerror, e))
     # Products that fit are Base's, and an operand that is exact zero gives zero.
     @test multiply(Factor(x, [2^31, 0]), Factor([x, y], [2^31 1; 7 1])).table ==
-          [2^62 2^31; 0 0]
+        [2^62 2^31; 0 0]
     # Sums: the cell of the result, and the total.
     big_counts = Factor([x, y], [typemax(Int) 0; 1 1])
     e = caught(() -> marginalize(big_counts, :X))
     @test e isa FactorDomainError && e.backend === :marginalize && e.vars == [:Y] &&
-          e.index == (1,) && e.value == big(typemax(Int)) + 1
+        e.index == (1,) && e.value == big(typemax(Int)) + 1
     @test marginalize(big_counts, :Y).table == [typemax(Int), 2]
     e = caught(() -> normalize(big_counts))
     @test e isa FactorDomainError && e.backend === :normalize && e.index == () &&
-          e.vars == [:X, :Y]
+        e.vars == [:X, :Y]
     @test occursin("the total of the factor over [:X, :Y]", sprint(showerror, e))
     # The small integer types sum to Int, as `sum` does, and do not wrap at their own width.
     @test marginalize(Factor(x, Int8[100, 100]), :X).table[] === 200
@@ -345,15 +355,19 @@ end
     # Rationals: Base raised OverflowError; now the cell is reported, and a product or sum
     # whose exact value fits is Base's.
     r = Factor(x, [1 // 2^40, 1 // 1])
-    e = caught(() -> multiply(r, Factor([x, y], [1//2^40 1//1; 1//1 1//1])))
+    e = caught(() -> multiply(r, Factor([x, y], [1 // 2^40 1 // 1; 1 // 1 1 // 1])))
     @test e isa FactorDomainError && e.value == big(1) // big(2)^80
     @test multiply(r, Factor(x, [2^39 // 1, 3 // 1])).table == [1 // 2, 3 // 1]
     @test marginalize(Factor(x, [1 // 3, 1 // 6]), :X).table[] == 1 // 2
-    e = caught(() -> marginalize(Factor(x, [1 // typemax(Int), 1 // (typemax(Int) - 1)]),
-                                 :X))
+    e = caught(
+        () -> marginalize(
+            Factor(x, [1 // typemax(Int), 1 // (typemax(Int) - 1)]),
+            :X
+        )
+    )
     @test e isa FactorDomainError && e.backend === :marginalize
     @test normalize(Factor(x, [1 // 3, 2 // 3])).table == [1 // 3, 2 // 3]
     # BigInt and Rational{BigInt} tables are exact and unchecked.
     @test multiply(Factor(x, big.([2^62, 1])), Factor(x, big.([2^62, 1]))).table ==
-          [big(2)^124, 1]
+        [big(2)^124, 1]
 end

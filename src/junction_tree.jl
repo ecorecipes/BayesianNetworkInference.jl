@@ -14,10 +14,10 @@ passing [ShaferShenoy1990](@cite) (see [`calibrate`](@ref)). Use it through [`in
 that lies in one clique, [`all_marginals`](@ref) for every single-variable
 posterior in one pass, and [`clique_beliefs`](@ref) for the clique posteriors.
 """
-struct JunctionTree{O<:EliminationStrategy} <: InferenceBackend
+struct JunctionTree{O <: EliminationStrategy} <: InferenceBackend
     order::O
 end
-JunctionTree(; order::EliminationStrategy=MinFill()) = JunctionTree(order)
+JunctionTree(; order::EliminationStrategy = MinFill()) = JunctionTree(order)
 
 """
     CompiledJunctionTree
@@ -56,7 +56,7 @@ struct CompiledJunctionTree
     roots::Vector{Int}
     postorder::Vector{Int}
     assignment::Vector{Int}
-    home::Dict{Symbol,Int}
+    home::Dict{Symbol, Int}
     order::Vector{Symbol}
     treewidth::Int
 end
@@ -64,8 +64,10 @@ end
 Base.length(jt::CompiledJunctionTree) = length(jt.cliques)
 
 function Base.show(io::IO, jt::CompiledJunctionTree)
-    return print(io, "CompiledJunctionTree with ", length(jt), " cliques (treewidth ",
-                 jt.treewidth, ")")
+    return print(
+        io, "CompiledJunctionTree with ", length(jt), " cliques (treewidth ",
+        jt.treewidth, ")"
+    )
 end
 
 function Base.show(io::IO, ::MIME"text/plain", jt::CompiledJunctionTree)
@@ -85,8 +87,8 @@ end
 # compare every table) keeps a cache hit `O(1)`; the stored `WeakRef` is
 # compared with `===` on lookup, so a recycled `objectid` can never return
 # another graph's tree.
-const _JunctionTreeEntry = Tuple{WeakRef,Dict{EliminationStrategy,CompiledJunctionTree}}
-const _JUNCTION_TREE_CACHE = Dict{UInt,_JunctionTreeEntry}()
+const _JunctionTreeEntry = Tuple{WeakRef, Dict{EliminationStrategy, CompiledJunctionTree}}
+const _JUNCTION_TREE_CACHE = Dict{UInt, _JunctionTreeEntry}()
 const _JUNCTION_TREE_LOCK = ReentrantLock()
 const _JUNCTION_TREE_WATERMARK = Ref(16)
 
@@ -103,7 +105,7 @@ end
 # the strategy, or an explicit permutation for the strategies that need one
 # (ExactTreewidth runs per component, UserOrder is user-supplied).
 _tree_algorithm(graph, vars, index, strategy::EliminationStrategy) = _algorithm(strategy)
-function _tree_algorithm(graph, vars, index, strategy::Union{ExactTreewidth,UserOrder})
+function _tree_algorithm(graph, vars, index, strategy::Union{ExactTreewidth, UserOrder})
     order = _elimination_order(graph, vars, index, strategy, Symbol[])
     return Int[index[v] for v in order]
 end
@@ -149,12 +151,12 @@ julia> jt.treewidth
 1
 ```
 """
-function build_junction_tree(fg::FactorGraph; order::EliminationStrategy=MinFill())
-    lock(_JUNCTION_TREE_LOCK) do
+function build_junction_tree(fg::FactorGraph; order::EliminationStrategy = MinFill())
+    return lock(_JUNCTION_TREE_LOCK) do
         key = objectid(fg.factors)
         entry = get(_JUNCTION_TREE_CACHE, key, nothing)
         per_graph = if entry === nothing || entry[1].value !== fg.factors
-            fresh = Dict{EliminationStrategy,CompiledJunctionTree}()
+            fresh = Dict{EliminationStrategy, CompiledJunctionTree}()
             _prune_junction_tree_cache!()
             _JUNCTION_TREE_CACHE[key] = (WeakRef(fg.factors), fresh)
             fresh
@@ -170,10 +172,10 @@ end
 function _build_junction_tree(fg::FactorGraph, strategy::EliminationStrategy)
     graph, vars, index = interaction_graph(fg)
     alg = _tree_algorithm(graph, vars, index, strategy)
-    label, tree = CliqueTrees.cliquetree(graph; alg=alg, snd=CliqueTrees.Maximal())
+    label, tree = CliqueTrees.cliquetree(graph; alg = alg, snd = CliqueTrees.Maximal())
     n = length(tree)
     name(v) = vars[label[v]]
-    byindex(vs) = sort!(Symbol[name(v) for v in vs]; by=v -> index[v])
+    byindex(vs) = sort!(Symbol[name(v) for v in vs]; by = v -> index[v])
     cliques = [byindex(tree[i]) for i in 1:n]
     separators = [byindex(CliqueTrees.separator(tree[i])) for i in 1:n]
     parent = [something(CliqueTrees.parentindex(tree, i), 0) for i in 1:n]
@@ -182,31 +184,37 @@ function _build_junction_tree(fg::FactorGraph, strategy::EliminationStrategy)
     postorder = _postorder(children, roots)
     width = n == 0 ? -1 : CliqueTrees.treewidth(tree)
     # factor assignment and home cliques
-    member = Dict{Symbol,Vector{Int}}(v => Int[] for v in vars)
+    member = Dict{Symbol, Vector{Int}}(v => Int[] for v in vars)
     for (i, c) in enumerate(cliques), v in c
         push!(member[v], i)
     end
-    size_of(i) = prod(length(fg.axes[v]) for v in cliques[i]; init=1)
+    size_of(i) = prod(length(fg.axes[v]) for v in cliques[i]; init = 1)
     # `0` for a variable in no clique, or a factor whose scope no clique holds: both
     # are reported by `_check_junction_tree` below, with the condition named.
-    home = Dict{Symbol,Int}(v => isempty(member[v]) ? 0 : argmin(size_of, member[v])
-                            for v in vars)
+    home = Dict{Symbol, Int}(
+        v => isempty(member[v]) ? 0 : argmin(size_of, member[v])
+            for v in vars
+    )
     assignment = map(fg.factors) do f
         isempty(f.vars) && return n == 0 ? 0 : 1
         candidates = reduce(intersect, (member[v] for v in f.vars))
         return isempty(candidates) ? 0 : argmin(size_of, candidates)
     end
-    _check_junction_tree(cliques, separators, parent, children, roots, postorder,
-                         assignment, [f.vars for f in fg.factors], vars)
-    return CompiledJunctionTree(cliques, separators, parent, children, roots, postorder,
-                                assignment, home, Symbol[name(v) for v in 1:length(vars)],
-                                width)
+    _check_junction_tree(
+        cliques, separators, parent, children, roots, postorder,
+        assignment, [f.vars for f in fg.factors], vars
+    )
+    return CompiledJunctionTree(
+        cliques, separators, parent, children, roots, postorder,
+        assignment, home, Symbol[name(v) for v in 1:length(vars)],
+        width
+    )
 end
 
 # Every node after all of its children (iterative, so deep trees are fine).
 function _postorder(children::Vector{Vector{Int}}, roots::Vector{Int})
     order = Int[]
-    stack = Tuple{Int,Bool}[(r, false) for r in reverse(roots)]
+    stack = Tuple{Int, Bool}[(r, false) for r in reverse(roots)]
     while !isempty(stack)
         node, expanded = pop!(stack)
         if expanded
@@ -221,7 +229,7 @@ function _postorder(children::Vector{Vector{Int}}, roots::Vector{Int})
     return order
 end
 
-_tree_error(msg, vars=Symbol[]) = throw(ScopeError(:build_junction_tree, msg, vars))
+_tree_error(msg, vars = Symbol[]) = throw(ScopeError(:build_junction_tree, msg, vars))
 
 # A runtime check that the tree CliqueTrees returned, and the factor assignment computed
 # from it, satisfy the hypotheses under which `calibrate` is proved correct; it is not a
@@ -251,16 +259,20 @@ _tree_error(msg, vars=Symbol[]) = throw(ScopeError(:build_junction_tree, msg, va
 # - every interaction-graph variable is in some clique and no clique repeats one (Lean's
 #   bags are `Finset`s); `calibrate_eq_ve`'s `hvars` holds because the variables are
 #   read off the factor scopes. Linear in the total clique size.
-function _check_junction_tree(cliques, separators, parent, children, roots, postorder,
-                              assignment, scopes, vars)
+function _check_junction_tree(
+        cliques, separators, parent, children, roots, postorder,
+        assignment, scopes, vars
+    )
     n = length(cliques)
     length(separators) == length(parent) == length(children) == n ||
         _tree_error("the clique, separator, parent and children lists differ in length")
     # forest: parents in range, no cycles, roots and children agree with parents
     for i in 1:n
         0 <= parent[i] <= n && parent[i] != i ||
-            _tree_error("clique $i has parent $(parent[i]), which is not another clique",
-                        cliques[i])
+            _tree_error(
+            "clique $i has parent $(parent[i]), which is not another clique",
+            cliques[i]
+        )
     end
     state = zeros(Int8, n)               # 0 unvisited, 1 on the current path, 2 done
     path = Int[]
@@ -289,14 +301,18 @@ function _check_junction_tree(cliques, separators, parent, children, roots, post
     listed = falses(n)
     for i in 1:n, c in children[i]
         1 <= c <= n && parent[c] == i && !listed[c] ||
-            _tree_error("children of clique $i disagree with the parent links: " *
-                        "child $c", cliques[i])
+            _tree_error(
+            "children of clique $i disagree with the parent links: " *
+                "child $c", cliques[i]
+        )
         listed[c] = true
     end
     for i in 1:n
         parent[i] == 0 || listed[i] ||
-            _tree_error("clique $i is missing from the children of its parent " *
-                        "$(parent[i])", cliques[i])
+            _tree_error(
+            "clique $i is missing from the children of its parent " *
+                "$(parent[i])", cliques[i]
+        )
     end
     position = zeros(Int, n)
     length(postorder) == n ||
@@ -308,8 +324,10 @@ function _check_junction_tree(cliques, separators, parent, children, roots, post
     end
     for i in 1:n
         parent[i] == 0 || position[i] < position[parent[i]] ||
-            _tree_error("the postorder visits clique $(parent[i]) before its child $i",
-                        cliques[i])
+            _tree_error(
+            "the postorder visits clique $(parent[i]) before its child $i",
+            cliques[i]
+        )
     end
     # bags: no repeats, graph variables only, separators are intersections with parents
     known = Set{Symbol}(vars)
@@ -318,8 +336,10 @@ function _check_junction_tree(cliques, separators, parent, children, roots, post
         length(sets[i]) == length(cliques[i]) ||
             _tree_error("clique $i repeats a variable", cliques[i])
         issubset(sets[i], known) ||
-            _tree_error("clique $i holds a variable outside the interaction graph",
-                        setdiff(cliques[i], known))
+            _tree_error(
+            "clique $i holds a variable outside the interaction graph",
+            setdiff(cliques[i], known)
+        )
         p = parent[i]
         sep = separators[i]
         ok = if p == 0
@@ -328,38 +348,48 @@ function _check_junction_tree(cliques, separators, parent, children, roots, post
             length(sep) == length(Set(sep)) && all(in(sets[i]), sep) &&
                 all(in(sets[p]), sep) && count(in(sets[p]), cliques[i]) == length(sep)
         end
-        ok || _tree_error("the separator of clique $i is not its intersection with its " *
-                          "parent clique $p (empty for a root)", sep)
+        ok || _tree_error(
+            "the separator of clique $i is not its intersection with its " *
+                "parent clique $p (empty for a root)", sep
+        )
     end
     # running intersection and coverage: exactly one top clique per variable
-    top = Dict{Symbol,Int}(v => 0 for v in vars)
+    top = Dict{Symbol, Int}(v => 0 for v in vars)
     for i in 1:n
         p = parent[i]
         for v in cliques[i]
             p != 0 && v in sets[p] && continue
             top[v] == 0 ||
-                _tree_error("the cliques containing a variable are not connected " *
-                            "(running intersection fails at cliques $(top[v]) and $i)",
-                            [v])
+                _tree_error(
+                "the cliques containing a variable are not connected " *
+                    "(running intersection fails at cliques $(top[v]) and $i)",
+                [v]
+            )
             top[v] = i
         end
     end
     for v in vars
-        top[v] == 0 && _tree_error("a variable of the interaction graph is in no clique",
-                                   [v])
+        top[v] == 0 && _tree_error(
+            "a variable of the interaction graph is in no clique",
+            [v]
+        )
     end
     # factor assignment
     length(assignment) == length(scopes) ||
         _tree_error("the assignment does not give exactly one clique per factor")
     for (j, (s, c)) in enumerate(zip(scopes, assignment))
         if isempty(s)
-            0 <= c <= n || _tree_error("empty-scope factor $j is assigned to clique $c, " *
-                                       "which does not exist")
+            0 <= c <= n || _tree_error(
+                "empty-scope factor $j is assigned to clique $c, " *
+                    "which does not exist"
+            )
         else
             1 <= c <= n && all(in(sets[c]), s) ||
-                _tree_error("no clique contains the scope of a factor: factor $j is " *
-                            "assigned to clique $c, which does not hold its scope",
-                            collect(Symbol, s))
+                _tree_error(
+                "no clique contains the scope of a factor: factor $j is " *
+                    "assigned to clique $c, which does not hold its scope",
+                collect(Symbol, s)
+            )
         end
     end
     return nothing
@@ -376,9 +406,9 @@ factors assigned to clique `i`, `evidence` the evidence used,
 `P(evidence)` when the original factors form a normalized joint),
 and `n_messages` the number of separator messages passed.
 """
-struct CalibratedJunctionTree{T<:Real}
+struct CalibratedJunctionTree{T <: Real}
     tree::CompiledJunctionTree
-    evidence::Dict{Symbol,Symbol}
+    evidence::Dict{Symbol, Symbol}
     potentials::Vector{Factor{T}}
     beliefs::Vector{Factor{T}}
     evidence_probability::T
@@ -386,12 +416,16 @@ struct CalibratedJunctionTree{T<:Real}
 end
 
 function Base.show(io::IO, c::CalibratedJunctionTree{T}) where {T}
-    return print(io, "CalibratedJunctionTree{", T, "} with ", length(c.beliefs),
-                 " cliques, P(evidence) = ", c.evidence_probability)
+    return print(
+        io, "CalibratedJunctionTree{", T, "} with ", length(c.beliefs),
+        " cliques, P(evidence) = ", c.evidence_probability
+    )
 end
 
-function _junction_tree_messages(jt, potentials::Vector{F}, separators, product,
-                                 project) where {F}
+function _junction_tree_messages(
+        jt, potentials::Vector{F}, separators, product,
+        project
+    ) where {F}
     n = length(jt)
     up, down, beliefs = (Vector{F}(undef, n) for _ in 1:3)
     n_messages = 0
@@ -422,14 +456,20 @@ end
 # `log_calibrate`: condition every factor on the evidence and multiply it into its clique's
 # potential (or into `constant`, for a factor with no variable left), then pass the collect
 # and distribute messages. What the beliefs' masses mean is the caller's.
-function _calibrate(A::_Arithmetic, fg::FactorGraph{T}, jt::CompiledJunctionTree, evidence,
-                    operation::Symbol) where {T}
+function _calibrate(
+        A::_Arithmetic, fg::FactorGraph{T}, jt::CompiledJunctionTree, evidence,
+        operation::Symbol
+    ) where {T}
     _check_query(fg, Symbol[], evidence)
     length(jt.assignment) == length(fg.factors) ||
-        throw(ShapeError(operation,
-                         "the junction tree was built for a different factor graph",
-                         length(jt.assignment), length(fg.factors)))
-    ev = Dict{Symbol,Symbol}(evidence)
+        throw(
+        ShapeError(
+            operation,
+            "the junction tree was built for a different factor graph",
+            length(jt.assignment), length(fg.factors)
+        )
+    )
+    ev = Dict{Symbol, Symbol}(evidence)
     F = _factor_type(A, T)
     lists = [F[] for _ in 1:length(jt)]
     constant = _unit(A, T)
@@ -443,9 +483,11 @@ function _calibrate(A::_Arithmetic, fg::FactorGraph{T}, jt::CompiledJunctionTree
     end
     potentials = F[_product!(A, lists[c]) for c in 1:length(jt)]
     seps = [Symbol[v for v in s if !haskey(ev, v)] for s in jt.separators]
-    beliefs, n_messages = _junction_tree_messages(jt, potentials, seps,
-                                                  fs -> _product!(A, fs),
-                                                  (f, keep) -> _project(A, f, keep))
+    beliefs, n_messages = _junction_tree_messages(
+        jt, potentials, seps,
+        fs -> _product!(A, fs),
+        (f, keep) -> _project(A, f, keep)
+    )
     return ev, potentials, constant, beliefs, n_messages
 end
 
@@ -475,18 +517,24 @@ graph's element type, so an integer or rational graph whose products or sums ove
 type raises [`FactorDomainError`](@ref) (see [`multiply`](@ref)); the posterior entry points
 built on calibration answer such a graph exactly instead.
 """
-function calibrate(fg::FactorGraph, jt::CompiledJunctionTree;
-                   evidence::AbstractDict{Symbol,Symbol}=Dict{Symbol,Symbol}())
+function calibrate(
+        fg::FactorGraph, jt::CompiledJunctionTree;
+        evidence::AbstractDict{Symbol, Symbol} = Dict{Symbol, Symbol}()
+    )
     return _calibrated(_Linear(), fg, jt, evidence)
 end
 
 # `calibrate` in the linear arithmetic `A`: unchecked for `calibrate` itself, and with the
 # trust test on every product, the mass's included, for a posterior (`_Trusted`). Integer
 # and rational masses are summed and multiplied in checked arithmetic (`_overflowed`).
-function _calibrated(A::_Linear, fg::FactorGraph{T}, jt::CompiledJunctionTree,
-                     evidence) where {T}
-    ev, potentials, constant, beliefs, n_messages = _calibrate(A, fg, jt, evidence,
-                                                               :calibrate)
+function _calibrated(
+        A::_Linear, fg::FactorGraph{T}, jt::CompiledJunctionTree,
+        evidence
+    ) where {T}
+    ev, potentials, constant, beliefs, n_messages = _calibrate(
+        A, fg, jt, evidence,
+        :calibrate
+    )
     mass = constant.table[]
     for r in jt.roots
         total = _total(beliefs[r], :calibrate)
@@ -502,14 +550,16 @@ function _scalar_product(A::_Linear, x, y)
         _overflowed(A, _overflow(:calibrate, Symbol[], (), _exact(x) * _exact(y)))
     return p
 end
-function _scalar_product(::_Trusted, x::T, y::T) where {T<:Base.IEEEFloat}
+function _scalar_product(::_Trusted, x::T, y::T) where {T <: Base.IEEEFloat}
     p = x * y
     _lost(x, y, p) && _untrusted()
     return p
 end
-function calibrate(fg::FactorGraph;
-                   evidence::AbstractDict{Symbol,Symbol}=Dict{Symbol,Symbol}(),
-                   order::EliminationStrategy=MinFill())
+function calibrate(
+        fg::FactorGraph;
+        evidence::AbstractDict{Symbol, Symbol} = Dict{Symbol, Symbol}(),
+        order::EliminationStrategy = MinFill()
+    )
     return calibrate(fg, build_junction_tree(fg; order); evidence)
 end
 
@@ -542,17 +592,23 @@ struct JunctionTreeDiagnostics
     fallback::Bool
     exact_fallback::Bool
 end
-function JunctionTreeDiagnostics(clique::Integer, n_cliques::Integer, treewidth::Integer,
-                                 max_clique_size::Integer, n_messages::Integer,
-                                 fallback::Bool=false)
-    return JunctionTreeDiagnostics(clique, n_cliques, treewidth, max_clique_size,
-                                   n_messages, fallback, false)
+function JunctionTreeDiagnostics(
+        clique::Integer, n_cliques::Integer, treewidth::Integer,
+        max_clique_size::Integer, n_messages::Integer,
+        fallback::Bool = false
+    )
+    return JunctionTreeDiagnostics(
+        clique, n_cliques, treewidth, max_clique_size,
+        n_messages, fallback, false
+    )
 end
 
 function _diagnostics(cal::CalibratedJunctionTree, clique::Int)
-    largest = maximum(length, cal.beliefs; init=0)
-    return JunctionTreeDiagnostics(clique, length(cal.tree), cal.tree.treewidth, largest,
-                                   cal.n_messages, false)
+    largest = maximum(length, cal.beliefs; init = 0)
+    return JunctionTreeDiagnostics(
+        clique, length(cal.tree), cal.tree.treewidth, largest,
+        cal.n_messages, false
+    )
 end
 
 # The smallest clique containing every variable of `query`, or nothing.
@@ -561,7 +617,7 @@ function _containing_clique(jt::CompiledJunctionTree, axes, query)
     best_size = typemax(Int)
     for (i, c) in enumerate(jt.cliques)
         all(in(c), query) || continue
-        s = prod(length(axes[v]) for v in c; init=1)
+        s = prod(length(axes[v]) for v in c; init = 1)
         if s < best_size
             best, best_size = i, s
         end
@@ -581,8 +637,10 @@ end
 function _infer(backend::JunctionTree, fg::FactorGraph, query, evidence)
     _check_query(fg, query, evidence)
     isempty(query) && return _infer_binary64(backend, fg, query, evidence)
-    return _resolving_mass(() -> _infer_binary64(backend, fg, query, evidence),
-                           evidence) do
+    return _resolving_mass(
+        () -> _infer_binary64(backend, fg, query, evidence),
+        evidence
+    ) do
         return _exact_junction_tree_query(backend, fg, query, evidence)
     end
 end
@@ -591,8 +649,10 @@ end
 # exact dyadic arithmetic, with the global mass decided exactly (the constant and every
 # component root) and each posterior cell correctly rounded.
 function _exact_calibration(fg::FactorGraph, jt::CompiledJunctionTree, evidence)
-    _, _, constant, beliefs, n_messages = _calibrate(_Dyadic(), fg, jt, evidence,
-                                                     :calibrate)
+    _, _, constant, beliefs, n_messages = _calibrate(
+        _Dyadic(), fg, jt, evidence,
+        :calibrate
+    )
     (_exactly_zero(constant) || any(r -> _exactly_zero(beliefs[r]), jt.roots)) &&
         _impossible(evidence)
     return beliefs, n_messages
@@ -601,13 +661,22 @@ end
 # Reached only for a query that one clique contains: a query spanning cliques goes to
 # `variable_elimination`, which resolves its own untrusted runs (`_infer_binary64`).
 function _exact_junction_tree_query(backend::JunctionTree, fg::FactorGraph, query, evidence)
-    jt = build_junction_tree(fg; order=backend.order)
+    jt = build_junction_tree(fg; order = backend.order)
     c = _containing_clique(jt, fg.axes, query)
+    c === nothing &&
+        throw(
+        ScopeError(
+            :infer, "query $(collect(query)) does not lie in one clique",
+            collect(Symbol, query)
+        )
+    )
     beliefs, n_messages = _exact_calibration(fg, jt, evidence)
-    largest = maximum(b -> length(b.factor), beliefs; init=0)
+    largest = maximum(b -> length(b.factor), beliefs; init = 0)
     return _belief_marginal(_Dyadic(), beliefs[c], query, evidence),
-           JunctionTreeDiagnostics(c, length(jt), jt.treewidth, largest, n_messages, false,
-                                   true)
+        JunctionTreeDiagnostics(
+            c, length(jt), jt.treewidth, largest, n_messages, false,
+            true
+        )
 end
 
 function _exact_all_marginals(order::EliminationStrategy, fg::FactorGraph, evidence)
@@ -618,28 +687,34 @@ function _exact_all_marginals(order::EliminationStrategy, fg::FactorGraph, evide
     end
 end
 
-function _infer_binary64(backend::JunctionTree, fg::FactorGraph{T}, query,
-                         evidence) where {T}
-    jt = build_junction_tree(fg; order=backend.order)
+function _infer_binary64(
+        backend::JunctionTree, fg::FactorGraph{T}, query,
+        evidence
+    ) where {T}
+    jt = build_junction_tree(fg; order = backend.order)
     if isempty(query)
         cal = calibrate(fg, jt; evidence)
         return _factor(Symbol[], FiniteAxis[], fill(cal.evidence_probability)),
-               _diagnostics(cal, 0)
+            _diagnostics(cal, 0)
     end
     c = _containing_clique(jt, fg.axes, query)
     if c === nothing
         @warn "JunctionTree: the query $(collect(query)) does not lie in one clique; falling back to variable elimination"
         # `variable_elimination` resolves its own untrusted runs, and says whether it did.
-        f, ve = variable_elimination(fg, query; evidence,
-                                     order=_keeping(backend.order, query))
+        f, ve = variable_elimination(
+            fg, query; evidence,
+            order = _keeping(backend.order, query)
+        )
         return f,
-               JunctionTreeDiagnostics(0, length(jt), jt.treewidth, ve.max_factor_size, 0,
-                                       true, ve.exact_fallback)
+            JunctionTreeDiagnostics(
+                0, length(jt), jt.treewidth, ve.max_factor_size, 0,
+                true, ve.exact_fallback
+            )
     end
     cal = _calibrated(_Trusted(), fg, jt, evidence)
     _require_evidence_mass(cal.evidence_probability, evidence)
     return _belief_marginal(_Trusted(), cal.beliefs[c], query, evidence),
-           _diagnostics(cal, c)
+        _diagnostics(cal, c)
 end
 
 # The elimination order of a junction tree's strategy for a query that variable elimination
@@ -662,22 +737,28 @@ variables. Throws `BayesianNetworks.ImpossibleEvidenceError` if the evidence
 has probability exactly zero; a binary64 mass that underflowed is recomputed in exact
 arithmetic and each belief correctly rounded.
 """
-function clique_beliefs(fg::FactorGraph;
-                        evidence::AbstractDict{Symbol,Symbol}=Dict{Symbol,Symbol}(),
-                        backend::InferenceBackend=JunctionTree())
+function clique_beliefs(
+        fg::FactorGraph;
+        evidence::AbstractDict{Symbol, Symbol} = Dict{Symbol, Symbol}(),
+        backend::InferenceBackend = JunctionTree()
+    )
     return _clique_beliefs(backend, fg, evidence)
 end
 
 function _clique_beliefs(backend::JunctionTree, fg::FactorGraph, evidence)
     ordinary = function ()
-        cal = _calibrated(_Trusted(), fg, build_junction_tree(fg; order=backend.order),
-                          evidence)
+        cal = _calibrated(
+            _Trusted(), fg, build_junction_tree(fg; order = backend.order),
+            evidence
+        )
         _require_evidence_mass(cal.evidence_probability, evidence)
         return [_normalized(_Trusted(), belief, evidence) for belief in cal.beliefs]
     end
     return _resolving_mass(ordinary, evidence) do
-        beliefs, _ = _exact_calibration(fg, build_junction_tree(fg; order=backend.order),
-                                        evidence)
+        beliefs, _ = _exact_calibration(
+            fg, build_junction_tree(fg; order = backend.order),
+            evidence
+        )
         return [_normalized(_Dyadic(), belief, evidence) for belief in beliefs]
     end
 end
@@ -703,23 +784,29 @@ recomputed in exact arithmetic and returned as a correctly rounded `Factor{Float
 elimination recomputes every marginal exactly as soon as one of its runs is untrusted, so
 the dictionary never mixes the two.
 """
-function all_marginals(fg::FactorGraph;
-                       evidence::AbstractDict{Symbol,Symbol}=Dict{Symbol,Symbol}(),
-                       backend::InferenceBackend=JunctionTree())
+function all_marginals(
+        fg::FactorGraph;
+        evidence::AbstractDict{Symbol, Symbol} = Dict{Symbol, Symbol}(),
+        backend::InferenceBackend = JunctionTree()
+    )
     _check_query(fg, Symbol[], evidence)
-    return _all_marginals(backend, fg, Dict{Symbol,Symbol}(evidence))
+    return _all_marginals(backend, fg, Dict{Symbol, Symbol}(evidence))
 end
 
 function _all_marginals(backend::JunctionTree, fg::FactorGraph, evidence)
-    return _resolving_mass(() -> _all_marginals_binary64(backend, fg, evidence),
-                           evidence) do
+    return _resolving_mass(
+        () -> _all_marginals_binary64(backend, fg, evidence),
+        evidence
+    ) do
         return _exact_all_marginals(backend.order, fg, evidence)
     end
 end
 
-function _all_marginals_binary64(backend::JunctionTree, fg::FactorGraph{T},
-                                 evidence) where {T}
-    jt = build_junction_tree(fg; order=backend.order)
+function _all_marginals_binary64(
+        backend::JunctionTree, fg::FactorGraph{T},
+        evidence
+    ) where {T}
+    jt = build_junction_tree(fg; order = backend.order)
     cal = _calibrated(_Trusted(), fg, jt, evidence)
     _require_evidence_mass(cal.evidence_probability, evidence)
     return _collect_marginals(fg, evidence, _division_type(T)) do v
@@ -731,8 +818,10 @@ end
 # of them is not trusted, all in exact arithmetic (review of 2026-10-02, finding 4): the
 # exact marginals are `Factor{Float64}`, as `infer` returns them, and a dictionary of the
 # graph's division type could not hold them.
-function _all_marginals(backend::VariableElimination, fg::FactorGraph{T},
-                        evidence) where {T}
+function _all_marginals(
+        backend::VariableElimination, fg::FactorGraph{T},
+        evidence
+    ) where {T}
     all(v -> haskey(evidence, v), keys(fg.axes)) &&
         _require_feasible(fg, evidence, backend.order)
     ordinary = function ()

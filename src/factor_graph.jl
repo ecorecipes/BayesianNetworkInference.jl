@@ -31,24 +31,34 @@ julia> variables(fg)
  :B
 ```
 """
-struct FactorGraph{T<:Real}
+struct FactorGraph{T <: Real}
     factors::Vector{Factor{T}}
-    axes::Dict{Symbol,FiniteAxis}
+    axes::Dict{Symbol, FiniteAxis}
     provenance::Vector{Any}
-    function FactorGraph{T}(factors::AbstractVector{<:Factor},
-                            provenance::AbstractVector) where {T<:Real}
+    function FactorGraph{T}(
+            factors::AbstractVector{<:Factor},
+            provenance::AbstractVector
+        ) where {T <: Real}
         length(provenance) == length(factors) ||
-            throw(ShapeError(:FactorGraph, "one provenance entry per factor",
-                             length(factors), length(provenance)))
-        axes = Dict{Symbol,FiniteAxis}()
+            throw(
+            ShapeError(
+                :FactorGraph, "one provenance entry per factor",
+                length(factors), length(provenance)
+            )
+        )
+        axes = Dict{Symbol, FiniteAxis}()
         for f in factors, (v, a) in zip(f.vars, f.axes)
             b = get(axes, v, nothing)
             if b === nothing
                 axes[v] = a
             elseif b != a
-                throw(ShapeError(:FactorGraph,
-                                 "factors disagree about the states of $(repr(v))",
-                                 b.labels, a.labels))
+                throw(
+                    ShapeError(
+                        :FactorGraph,
+                        "factors disagree about the states of $(repr(v))",
+                        b.labels, a.labels
+                    )
+                )
             end
         end
         fs = Factor{T}[_convert_factor(T, f) for f in factors]
@@ -61,9 +71,11 @@ function _convert_factor(::Type{T}, f::Factor) where {T}
     return _factor(f.vars, f.axes, convert(Array{T}, f.table))
 end
 
-function FactorGraph(factors::AbstractVector{<:Factor};
-                     provenance::Union{Nothing,AbstractVector}=nothing, check::Bool=true,
-                     atol::Real=BayesianNetworks.DEFAULT_ATOL)
+function FactorGraph(
+        factors::AbstractVector{<:Factor};
+        provenance::Union{Nothing, AbstractVector} = nothing, check::Bool = true,
+        atol::Real = BayesianNetworks.DEFAULT_ATOL
+    )
     T = isempty(factors) ? Float64 : mapreduce(eltype, promote_type, factors)
     prov = provenance === nothing ? fill(nothing, length(factors)) : provenance
     check && foreach(f -> _check_factor_entries(f, atol), factors)
@@ -94,8 +106,10 @@ Base.length(fg::FactorGraph) = length(fg.factors)
 Base.eltype(::Type{FactorGraph{T}}) where {T} = T
 
 function Base.show(io::IO, fg::FactorGraph{T}) where {T}
-    return print(io, "FactorGraph{", T, "} with ", length(fg.factors), " factors over ",
-                 length(fg.axes), " variables")
+    return print(
+        io, "FactorGraph{", T, "} with ", length(fg.factors), " factors over ",
+        length(fg.axes), " variables"
+    )
 end
 
 """
@@ -130,7 +144,7 @@ the variable-to-vertex `index::Dict{Symbol,Int}`.
 interaction_graph(fg::FactorGraph) = _interaction_graph(fg.factors, variables(fg))
 
 function _interaction_graph(factors::AbstractVector{<:Factor}, vars::Vector{Symbol})
-    index = Dict{Symbol,Int}(v => i for (i, v) in enumerate(vars))
+    index = Dict{Symbol, Int}(v => i for (i, v) in enumerate(vars))
     n = length(vars)
     I = Int[]
     J = Int[]

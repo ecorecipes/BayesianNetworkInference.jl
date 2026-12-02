@@ -53,10 +53,10 @@ module BayesianNetworkInference
 using FiniteKernels
 using FiniteKernels: labels, label_index
 using BayesianNetworks: BayesianNetworks, BayesModel, syntax, variable_name, mechanism_of,
-                        mechanism_name, inputs, topological_order, exogenous,
-                        missing_kernels, kernel, states, BayesNetError, AnyBayesNetError,
-                        BayesianNetworkFormatsError, ImpossibleEvidenceError,
-                        IndeterminatePosteriorError
+    mechanism_name, inputs, topological_order, exogenous,
+    missing_kernels, kernel, states, BayesNetError, AnyBayesNetError,
+    BayesianNetworkFormatsError, ImpossibleEvidenceError,
+    IndeterminatePosteriorError
 # Names shared with BayesianNetworks.jl are extended, not shadowed, so that
 # `using BayesianNetworks, BayesianNetworkInference` never needs qualification.
 import BayesianNetworks: variables, axis, empirical_marginal
@@ -81,43 +81,43 @@ import Graphs: is_tree            # extended with a FactorGraph method, never sh
 
 # Factors
 export Factor, scope, axis, unit_factor, multiply, marginalize, maximize, argmax_table,
-       condition, normalize, reorder
+    condition, normalize, reorder
 # Factor graphs
 export FactorGraph, variables, interaction_graph
 # Orderings
 export EliminationStrategy, MinFill, MinDegree, ExactTreewidth, AMDOrder, UserOrder,
-       elimination_order, treewidth
+    elimination_order, treewidth
 # Inference
 export InferenceBackend, VariableElimination, InferenceDiagnostics, variable_elimination,
-       infer, joint_factor, brute_force_marginal, LogVariableElimination,
-       LogInferenceDiagnostics, log_variable_elimination,
-       log_evidence_probability
+    infer, joint_factor, brute_force_marginal, LogVariableElimination,
+    LogInferenceDiagnostics, log_variable_elimination,
+    log_evidence_probability
 export trace_variable_elimination
 # Junction trees and belief propagation
 export JunctionTree, CompiledJunctionTree, CalibratedJunctionTree, JunctionTreeDiagnostics,
-       LogJunctionTree, LogCalibratedJunctionTree, LogJunctionTreeDiagnostics,
-       log_calibrate,
-       build_junction_tree, calibrate, clique_beliefs, all_marginals, BeliefPropagation,
-       BPDiagnostics, belief_propagation, is_tree
+    LogJunctionTree, LogCalibratedJunctionTree, LogJunctionTreeDiagnostics,
+    log_calibrate,
+    build_junction_tree, calibrate, clique_beliefs, all_marginals, BeliefPropagation,
+    BPDiagnostics, belief_propagation, is_tree
 # Sampling
 export AncestralSamples, ancestral_sample, empirical_marginal
 # Model bridge (BayesianNetworks.jl)
 export FactorGraphBackend, compile, posterior
 # Validation and scoring
 export Case, Cases, Predictions, predict, baseline, brier_score, log_score,
-       spherical_score, CalibrationCurve, calibration_curve, calibration_error, ROCCurve,
-       roc_curve, auc, ConfusionMatrix, confusion_matrix, accuracy, holdout, kfold,
-       EvaluationResult, evaluate
+    spherical_score, CalibrationCurve, calibration_curve, calibration_error, ROCCurve,
+    roc_curve, auc, ConfusionMatrix, confusion_matrix, accuracy, holdout, kfold,
+    EvaluationResult, evaluate
 # Sensitivity analysis
 export entropy, mutual_information, sensitivity, tornado
 # MPE and Marginal MAP
 export mpe, max_product, marginal_map, map_query
 # Chan-Darwiche parameter sensitivity
 export ParameterSensitivityResult, chan_darwiche_distance, chan_darwiche_sensitivity,
-       parameter_sensitivity, sensitivity_bounds, decision_threshold_sensitivity
+    parameter_sensitivity, sensitivity_bounds, decision_threshold_sensitivity
 # Exceptions (errors.jl): the root and the types this package defines
 export InferenceError, ScopeError, ShapeError, CompileError, FactorDomainError,
-       FactorEntryError, TraceLimitError
+    FactorEntryError, TraceLimitError
 # Re-exported from FiniteKernels for convenience
 export FiniteAxis, FiniteSpace, FiniteKernel, cpt
 # Re-exported exception roots and types (ADR 0013). Factors and the kernel conversions
@@ -131,10 +131,10 @@ export FiniteAxis, FiniteSpace, FiniteKernel, cpt
 # its concrete types (ADR 0013 decision 2): the conformance adapters load this package with
 # `using` and serialise Formats' errors by their qualified names.
 export FiniteKernelsError, InvalidAxisError, KernelShapeError, KernelEntryError,
-       KernelNormalizationError, SpaceMismatchError
+    KernelNormalizationError, SpaceMismatchError
 export BayesNetError, AnyBayesNetError, BayesianNetworkFormatsError,
-       ImpossibleEvidenceError,
-       IndeterminatePosteriorError
+    ImpossibleEvidenceError,
+    IndeterminatePosteriorError
 
 include("errors.jl")  # first: its field types all come from Base
 include("factors.jl")

@@ -13,10 +13,10 @@ abstract type InferenceBackend end
 Exact inference by variable elimination, with the elimination order chosen by
 an [`EliminationStrategy`](@ref).
 """
-struct VariableElimination{O<:EliminationStrategy} <: InferenceBackend
+struct VariableElimination{O <: EliminationStrategy} <: InferenceBackend
     order::O
 end
-VariableElimination(; order::EliminationStrategy=MinFill()) = VariableElimination(order)
+VariableElimination(; order::EliminationStrategy = MinFill()) = VariableElimination(order)
 
 """
     InferenceDiagnostics(order, max_factor_size, n_multiplications, treewidth)
@@ -38,8 +38,10 @@ struct InferenceDiagnostics
     treewidth::Int
     exact_fallback::Bool
 end
-function InferenceDiagnostics(order::AbstractVector{Symbol}, max_factor_size::Integer,
-                              n_multiplications::Integer, treewidth::Integer)
+function InferenceDiagnostics(
+        order::AbstractVector{Symbol}, max_factor_size::Integer,
+        n_multiplications::Integer, treewidth::Integer
+    )
     return InferenceDiagnostics(order, max_factor_size, n_multiplications, treewidth, false)
 end
 
@@ -47,12 +49,20 @@ function _check_query(fg::FactorGraph, query, evidence)
     allunique(query) || throw(ScopeError(:infer, "query variables repeat", collect(query)))
     unknown = [v for v in query if !haskey(fg.axes, v)]
     isempty(unknown) ||
-        throw(ScopeError(:infer, "query variables are not variables of the factor graph",
-                         unknown))
+        throw(
+        ScopeError(
+            :infer, "query variables are not variables of the factor graph",
+            unknown
+        )
+    )
     unknown = [v for v in keys(evidence) if !haskey(fg.axes, v)]
     isempty(unknown) ||
-        throw(ScopeError(:infer, "evidence variables are not variables of the factor graph",
-                         unknown))
+        throw(
+        ScopeError(
+            :infer, "evidence variables are not variables of the factor graph",
+            unknown
+        )
+    )
     both = [v for v in query if haskey(evidence, v)]
     isempty(both) ||
         throw(ScopeError(:infer, "query variables cannot also carry evidence", both))
@@ -71,17 +81,21 @@ end
 # `ImpossibleEvidenceError`, and each posterior cell is rounded once to the nearest Float64.
 # Exact element types (integers, rationals) decide directly.
 
-_impossible(evidence) = throw(ImpossibleEvidenceError(Dict{Symbol,Symbol}(evidence)))
+_impossible(evidence) = throw(ImpossibleEvidenceError(Dict{Symbol, Symbol}(evidence)))
 
 function _require_evidence_mass(mass::AbstractFloat, evidence)
     (isfinite(mass) && mass >= floatmin(typeof(mass))) && return nothing
-    return throw(_UnresolvedMass(Dict{Symbol,Symbol}(evidence)))
+    return throw(_UnresolvedMass(Dict{Symbol, Symbol}(evidence)))
 end
 function _require_evidence_mass(mass::Real, evidence)
     mass > 0 && return nothing
     mass == 0 && _impossible(evidence)
-    return throw(IndeterminatePosteriorError(Dict{Symbol,Symbol}(evidence),
-                                             "the evidence mass is negative ($(mass))"))
+    return throw(
+        IndeterminatePosteriorError(
+            Dict{Symbol, Symbol}(evidence),
+            "the evidence mass is negative ($(mass))"
+        )
+    )
 end
 
 # Tolerated entries (ADR 0007, ADR 0011, ADR 0014 decision 4, ADR 0016 decision 4), under the
@@ -103,7 +117,7 @@ end
 struct _ModelQuery
     prior::Bool
 end
-const _MODEL_QUERY = Base.ScopedValues.ScopedValue{Union{Nothing,_ModelQuery}}(nothing)
+const _MODEL_QUERY = Base.ScopedValues.ScopedValue{Union{Nothing, _ModelQuery}}(nothing)
 _in_model_query() = _MODEL_QUERY[] !== nothing
 _model_prior() = (q = _MODEL_QUERY[]; q !== nothing && q.prior)
 
@@ -121,16 +135,20 @@ end
 # only from tolerated entries in [-atol, 0); its sign is an artefact of the rounding, unless
 # the query is a model's prior. An integer or rational total or quotient that overflows its
 # element type is the arithmetic `A`'s to resolve (`_overflowed`, arithmetic.jl).
-function _posterior_normalize(f::Factor, evidence, A::_Linear=_Linear())
+function _posterior_normalize(f::Factor, evidence, A::_Linear = _Linear())
     s = _total(f, :normalize)
     s isa FactorDomainError && _overflowed(A, s)
     _require_evidence_mass(s, evidence)
     p = _normalize(f)
     p isa FactorDomainError && _overflowed(A, p)
-    v = minimum(p.table; init=zero(eltype(p.table)))
+    v = minimum(p.table; init = zero(eltype(p.table)))
     v < 0 && !_model_prior() &&
-        throw(IndeterminatePosteriorError(Dict{Symbol,Symbol}(evidence),
-                                          "a posterior cell is negative ($(v))"))
+        throw(
+        IndeterminatePosteriorError(
+            Dict{Symbol, Symbol}(evidence),
+            "a posterior cell is negative ($(v))"
+        )
+    )
     return p
 end
 
@@ -149,15 +167,19 @@ end
 # The fallback of variable elimination (ADR 0014, ADR 0016): the shared driver in exact
 # dyadic arithmetic, each posterior cell correctly rounded.
 function _exact_variable_elimination(fg::FactorGraph, query, evidence, order)
-    result, elim, max_size, n_mult, width = _eliminate(_Dyadic(), fg, query, evidence,
-                                                       order)
+    result, elim, max_size, n_mult, width = _eliminate(
+        _Dyadic(), fg, query, evidence,
+        order
+    )
     return _normalized(_Dyadic(), result, evidence),
-           InferenceDiagnostics(elim, max_size, n_mult, width, true)
+        InferenceDiagnostics(elim, max_size, n_mult, width, true)
 end
 
 # Whether the evidence has probability exactly zero, decided exactly.
-function _exactly_impossible(fg::FactorGraph, evidence,
-                             order::EliminationStrategy=MinFill())
+function _exactly_impossible(
+        fg::FactorGraph, evidence,
+        order::EliminationStrategy = MinFill()
+    )
     return _exactly_zero(first(_eliminate(_Dyadic(), fg, Symbol[], evidence, order)))
 end
 
@@ -166,8 +188,10 @@ end
 # integer or rational graph decides exactly from the start, since the empty query's mass in
 # its own element type can overflow (`FactorDomainError`). Belief propagation's opt-in check
 # and the variable-elimination `all_marginals` of fully observed evidence use it.
-function _require_feasible(fg::FactorGraph{T}, evidence,
-                           order::EliminationStrategy) where {T}
+function _require_feasible(
+        fg::FactorGraph{T}, evidence,
+        order::EliminationStrategy
+    ) where {T}
     if _checked(T)
         _exactly_impossible(fg, evidence, order) && _impossible(evidence)
         return nothing
@@ -223,12 +247,16 @@ in the graph's own element type, so an integer mass that overflows it is a
 The elimination order is cached per graph (see the source); `diagnostics.order` is the
 caller's own copy, so changing it changes nothing else.
 """
-function variable_elimination(fg::FactorGraph{T}, query::AbstractVector{Symbol};
-                              evidence::AbstractDict{Symbol,Symbol}=Dict{Symbol,Symbol}(),
-                              order::EliminationStrategy=MinFill()) where {T}
+function variable_elimination(
+        fg::FactorGraph{T}, query::AbstractVector{Symbol};
+        evidence::AbstractDict{Symbol, Symbol} = Dict{Symbol, Symbol}(),
+        order::EliminationStrategy = MinFill()
+    ) where {T}
     isempty(query) && return _variable_elimination(fg, query, evidence, order, nothing)
-    return _resolving_mass(() -> _variable_elimination(fg, query, evidence, order, nothing),
-                           evidence) do
+    return _resolving_mass(
+        () -> _variable_elimination(fg, query, evidence, order, nothing),
+        evidence
+    ) do
         return _exact_variable_elimination(fg, query, evidence, order)
     end
 end
@@ -261,9 +289,9 @@ end
 #
 # Do not mutate `fg.factors` after a query; the cached order would no longer describe the
 # graph.
-const _OrderKey = Tuple{Vector{Symbol},EliminationStrategy,Vector{Symbol}}
-const _OrderEntry = Tuple{WeakRef,Dict{_OrderKey,Vector{Symbol}}}
-const _ORDER_CACHE = Dict{UInt,_OrderEntry}()
+const _OrderKey = Tuple{Vector{Symbol}, EliminationStrategy, Vector{Symbol}}
+const _OrderEntry = Tuple{WeakRef, Dict{_OrderKey, Vector{Symbol}}}
+const _ORDER_CACHE = Dict{UInt, _OrderEntry}()
 const _ORDER_LOCK = ReentrantLock()
 const _ORDER_WATERMARK = Ref(16)
 
@@ -279,8 +307,10 @@ function _prune_order_cache!()
     return nothing
 end
 
-function _cached_elimination_order(factors::Vector{<:Factor}, owner, query, evidence,
-                                   order)
+function _cached_elimination_order(
+        factors::Vector{<:Factor}, owner, query, evidence,
+        order
+    )
     key = (sort!(collect(Symbol, keys(evidence))), order, collect(Symbol, query))
     id = objectid(owner)
     cached = lock(_ORDER_LOCK) do
@@ -296,7 +326,7 @@ function _cached_elimination_order(factors::Vector{<:Factor}, owner, query, evid
         entry = get(_ORDER_CACHE, id, nothing)
         if entry === nothing || entry[1].value !== owner
             _prune_order_cache!()
-            entry = (WeakRef(owner), Dict{_OrderKey,Vector{Symbol}}())
+            entry = (WeakRef(owner), Dict{_OrderKey, Vector{Symbol}}())
             _ORDER_CACHE[id] = entry
         end
         length(entry[2]) < _ORDER_CACHE_LIMIT || empty!(entry[2])
@@ -313,14 +343,18 @@ end
 # multiplications and the width. Normalising, and deciding what the mass means, is the
 # caller's. `observer` sees the conditioned inputs, each bucket and the final product; only
 # the linear execution trace passes one.
-function _eliminate(A::_Arithmetic, fg::FactorGraph{T}, query, evidence, order,
-                    observer=nothing) where {T}
+function _eliminate(
+        A::_Arithmetic, fg::FactorGraph{T}, query, evidence, order,
+        observer = nothing
+    ) where {T}
     _check_query(fg, query, evidence)
     F = _factor_type(A, T)
     factors = F[_conditioned(A, f, evidence) for f in fg.factors]
     observer === nothing || observer(:conditioned, factors)
-    elim = _cached_elimination_order(Factor[_plain(f) for f in factors], fg.factors, query,
-                                     evidence, order)
+    elim = _cached_elimination_order(
+        Factor[_plain(f) for f in factors], fg.factors, query,
+        evidence, order
+    )
     max_size = 0
     n_mult = 0
     width = 0
@@ -337,7 +371,7 @@ function _eliminate(A::_Arithmetic, fg::FactorGraph{T}, query, evidence, order,
         reduced = _sum_out(A, prod, v)
         if observer !== nothing
             indices = findall(f -> v in _plain(f).vars, factors)
-            observer(:bucket, (variable=v, inputs=indices, product=prod, result=reduced))
+            observer(:bucket, (variable = v, inputs = indices, product = prod, result = reduced))
         end
         push!(rest, reduced)
         factors = rest
@@ -355,8 +389,10 @@ end
 # returns the unnormalised mass, which may legally be tiny (ADR 0011), and checks nothing.
 function _variable_elimination(fg::FactorGraph, query, evidence, order, observer)
     A = isempty(query) ? _Linear() : _Trusted()
-    result, elim, max_size, n_mult, width = _eliminate(A, fg, query, evidence, order,
-                                                       observer)
+    result, elim, max_size, n_mult, width = _eliminate(
+        A, fg, query, evidence, order,
+        observer
+    )
     isempty(query) || (result = _normalized(A, result, evidence))
     observer === nothing || observer(:result, result)
     return result, InferenceDiagnostics(elim, max_size, n_mult, width)
@@ -378,15 +414,17 @@ The model bridge adds the method `infer(model::BayesModel, query; evidence,
 backend)` that compiles the model to a [`FactorGraph`](@ref) first; this
 method is the one it delegates to.
 """
-function infer(fg::FactorGraph, query::AbstractVector{Symbol};
-               evidence::AbstractDict{Symbol,Symbol}=Dict{Symbol,Symbol}(),
-               backend::InferenceBackend=VariableElimination())
+function infer(
+        fg::FactorGraph, query::AbstractVector{Symbol};
+        evidence::AbstractDict{Symbol, Symbol} = Dict{Symbol, Symbol}(),
+        backend::InferenceBackend = VariableElimination()
+    )
     return _infer(backend, fg, query, evidence)
 end
 infer(fg::FactorGraph, query::Symbol; kwargs...) = infer(fg, [query]; kwargs...)
 
 function _infer(backend::VariableElimination, fg::FactorGraph, query, evidence)
-    return variable_elimination(fg, query; evidence, order=backend.order)
+    return variable_elimination(fg, query; evidence, order = backend.order)
 end
 
 # Brute-force oracle
@@ -414,12 +452,16 @@ Same conventions as [`variable_elimination`](@ref) (including the
 unnormalised `P(evidence)` for an empty query, and the exact fallback when the binary64
 run is not trusted), without diagnostics.
 """
-function brute_force_marginal(fg::FactorGraph, query::AbstractVector{Symbol};
-                              evidence::AbstractDict{Symbol,Symbol}=Dict{Symbol,Symbol}())
+function brute_force_marginal(
+        fg::FactorGraph, query::AbstractVector{Symbol};
+        evidence::AbstractDict{Symbol, Symbol} = Dict{Symbol, Symbol}()
+    )
     _check_query(fg, query, evidence)
     isempty(query) && return _brute_force(_Linear(), fg, query, evidence)
-    ordinary = () -> _normalized(_Trusted(), _brute_force(_Trusted(), fg, query, evidence),
-                                 evidence)
+    ordinary = () -> _normalized(
+        _Trusted(), _brute_force(_Trusted(), fg, query, evidence),
+        evidence
+    )
     return _resolving_mass(ordinary, evidence) do
         return first(_exact_variable_elimination(fg, query, evidence, MinFill()))
     end
@@ -429,7 +471,7 @@ end
 # of `joint_factor` (in the arithmetic `A`, which for a posterior checks every product).
 function _brute_force(A::_Linear, fg::FactorGraph, query, evidence)
     joint = isempty(fg.factors) ? unit_factor(eltype(fg)) :
-            reorder(reduce((a, b) -> _multiply(A, a, b), fg.factors), variables(fg))
+        reorder(reduce((a, b) -> _multiply(A, a, b), fg.factors), variables(fg))
     j = condition(joint, evidence)
     return reorder(_project(A, j, collect(Symbol, query)), query)
 end

@@ -79,8 +79,10 @@ struct ScopeError <: InferenceError
 end
 
 function Base.showerror(io::IO, e::ScopeError)
-    return print(io, "ScopeError in ", e.operation, ": ", e.msg, " (variables ", e.vars,
-                 ")")
+    return print(
+        io, "ScopeError in ", e.operation, ": ", e.msg, " (variables ", e.vars,
+        ")"
+    )
 end
 
 """
@@ -97,8 +99,10 @@ struct ShapeError <: InferenceError
 end
 
 function Base.showerror(io::IO, e::ShapeError)
-    return print(io, "ShapeError in ", e.operation, ": ", e.msg, " (expected ", e.expected,
-                 ", got ", e.got, ")")
+    return print(
+        io, "ShapeError in ", e.operation, ": ", e.msg, " (expected ", e.expected,
+        ", got ", e.got, ")"
+    )
 end
 
 """
@@ -165,16 +169,20 @@ end
 function Base.showerror(io::IO, e::FactorDomainError)
     if e.backend in (:multiply, :marginalize, :normalize, :calibrate)
         cell = isempty(e.index) && !isempty(e.vars) ?
-               string("the total of the factor over ", e.vars) :
-               string("the entry at ", e.index, " of the factor over ", e.vars)
-        return print(io, "FactorDomainError: ", e.backend,
-                     " overflows the integer or rational element type: ", cell,
-                     " is exactly ", e.value,
-                     ", which that type cannot hold; use a wider type, such as Float64 or BigInt")
+            string("the total of the factor over ", e.vars) :
+            string("the entry at ", e.index, " of the factor over ", e.vars)
+        return print(
+            io, "FactorDomainError: ", e.backend,
+            " overflows the integer or rational element type: ", cell,
+            " is exactly ", e.value,
+            ", which that type cannot hold; use a wider type, such as Float64 or BigInt"
+        )
     end
-    return print(io, "FactorDomainError: the ", e.backend,
-                 " backend cannot take the entry ",
-                 e.value, " at ", e.index, " of the factor over ", e.vars)
+    return print(
+        io, "FactorDomainError: the ", e.backend,
+        " backend cannot take the entry ",
+        e.value, " at ", e.index, " of the factor over ", e.vars
+    )
 end
 
 """
@@ -202,8 +210,10 @@ struct TraceLimitError <: InferenceError
     vars::Vector{Symbol}
 end
 function Base.showerror(io::IO, e::TraceLimitError)
-    return print(io, "TraceLimitError in ", e.trace, " (", e.limit, "): ", e.detail,
-                 isempty(e.vars) ? "" : string(" [", join(e.vars, ", "), "]"))
+    return print(
+        io, "TraceLimitError in ", e.trace, " (", e.limit, "): ", e.detail,
+        isempty(e.vars) ? "" : string(" [", join(e.vars, ", "), "]")
+    )
 end
 
 """
@@ -221,11 +231,13 @@ struct FactorEntryError <: InferenceError
 end
 
 function Base.showerror(io::IO, e::FactorEntryError)
-    return print(io, "FactorEntryError: the factor over ", e.vars, " has the entry ",
-                 e.value,
-                 " at ", Tuple(e.index),
-                 "; entries of a factor graph must be finite and at least -",
-                 e.atol, " (pass check = false to skip this)")
+    return print(
+        io, "FactorEntryError: the factor over ", e.vars, " has the entry ",
+        e.value,
+        " at ", Tuple(e.index),
+        "; entries of a factor graph must be finite and at least -",
+        e.atol, " (pass check = false to skip this)"
+    )
 end
 
 # Internal control-flow signal, never raised to a caller (ADR 0014): the binary64 run is not
@@ -236,5 +248,5 @@ end
 # exact arithmetic (`_resolving_mass` in variable_elimination.jl), and belief propagation
 # redoes its message passing in the log domain.
 struct _UnresolvedMass <: InferenceError
-    evidence::Dict{Symbol,Symbol}
+    evidence::Dict{Symbol, Symbol}
 end

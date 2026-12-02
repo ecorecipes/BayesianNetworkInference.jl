@@ -25,8 +25,10 @@ struct BeliefPropagation <: InferenceBackend
     maxiter::Int
     schedule::Symbol
     check_evidence::Bool
-    function BeliefPropagation(damping::Real, tol::Real, maxiter::Integer,
-                               schedule::Symbol, check_evidence::Bool)
+    function BeliefPropagation(
+            damping::Real, tol::Real, maxiter::Integer,
+            schedule::Symbol, check_evidence::Bool
+        )
         0 <= damping < 1 ||
             throw(ArgumentError("damping must lie in [0, 1), got damping = $damping"))
         isfinite(tol) && tol > 0 ||
@@ -41,8 +43,10 @@ end
 function BeliefPropagation(damping::Real, tol::Real, maxiter::Integer, schedule::Symbol)
     return BeliefPropagation(damping, tol, maxiter, schedule, false)
 end
-function BeliefPropagation(; damping::Real=0.0, tol::Real=1e-8, maxiter::Integer=200,
-                           schedule::Symbol=:flooding, check_evidence::Bool=false)
+function BeliefPropagation(;
+        damping::Real = 0.0, tol::Real = 1.0e-8, maxiter::Integer = 200,
+        schedule::Symbol = :flooding, check_evidence::Bool = false
+    )
     return BeliefPropagation(damping, tol, maxiter, schedule, check_evidence)
 end
 
@@ -77,8 +81,10 @@ struct BPDiagnostics
     evidence_checked::Bool
     log_domain::Bool
 end
-function BPDiagnostics(iterations::Integer, converged::Bool, max_residual::Real, tree::Bool,
-                       evidence_checked::Bool=false)
+function BPDiagnostics(
+        iterations::Integer, converged::Bool, max_residual::Real, tree::Bool,
+        evidence_checked::Bool = false
+    )
     return BPDiagnostics(iterations, converged, max_residual, tree, evidence_checked, false)
 end
 
@@ -95,7 +101,7 @@ Graphs.is_tree(fg::FactorGraph) = _is_forest(fg.factors)
 
 function _is_forest(factors::AbstractVector{<:Factor})
     vars = _variables(factors)
-    index = Dict{Symbol,Int}(v => i for (i, v) in enumerate(vars))
+    index = Dict{Symbol, Int}(v => i for (i, v) in enumerate(vars))
     nv = length(vars)
     g = SimpleGraph(nv + length(factors))
     for (j, f) in enumerate(factors), v in f.vars
@@ -141,17 +147,19 @@ struct _BPState{T}
     exponents::Vector{Int}
     vars::Vector{Symbol}
     axes::Vector{FiniteAxis}
-    incidences::Vector{Vector{Tuple{Int,Int}}}
+    incidences::Vector{Vector{Tuple{Int, Int}}}
     to_var::Vector{Vector{Vector{T}}}      # to_var[f][k]: factor f to variable at position k
     to_factor::Vector{Vector{Vector{T}}}   # to_factor[f][k]: that variable to factor f
-    evidence::Dict{Symbol,Symbol}
+    evidence::Dict{Symbol, Symbol}
 end
 
-function _BPState(A::_MessageArithmetic, factors::Vector{Factor{T}},
-                  axes::Dict{Symbol,FiniteAxis}, evidence::Dict{Symbol,Symbol}) where {T}
+function _BPState(
+        A::_MessageArithmetic, factors::Vector{Factor{T}},
+        axes::Dict{Symbol, FiniteAxis}, evidence::Dict{Symbol, Symbol}
+    ) where {T}
     vars = _variables(factors)
-    index = Dict{Symbol,Int}(v => i for (i, v) in enumerate(vars))
-    incidences = [Tuple{Int,Int}[] for _ in vars]
+    index = Dict{Symbol, Int}(v => i for (i, v) in enumerate(vars))
+    incidences = [Tuple{Int, Int}[] for _ in vars]
     for (f, fac) in enumerate(factors), (k, v) in enumerate(fac.vars)
         push!(incidences[index[v]], (f, k))
     end
@@ -159,8 +167,10 @@ function _BPState(A::_MessageArithmetic, factors::Vector{Factor{T}},
     to_var = [[uniform(fac, k) for k in 1:ndims(fac)] for fac in factors]
     to_factor = [[uniform(fac, k) for k in 1:ndims(fac)] for fac in factors]
     exponents = [_smallest_exponent(f.table) for f in factors]
-    return _BPState{T}(factors, exponents, vars, FiniteAxis[axes[v] for v in vars],
-                       incidences, to_var, to_factor, evidence)
+    return _BPState{T}(
+        factors, exponents, vars, FiniteAxis[axes[v] for v in vars],
+        incidences, to_var, to_factor, evidence
+    )
 end
 
 _smallest_exponent(table::Array{<:Base.IEEEFloat}) = _min_exponent(table)
@@ -185,8 +195,10 @@ function _absorb!(::_LinearMessages, m::Vector, other::Vector)
     m .*= other
     return m
 end
-function _absorb!(::_LinearMessages, m::Vector{T},
-                  other::Vector{T}) where {T<:Base.IEEEFloat}
+function _absorb!(
+        ::_LinearMessages, m::Vector{T},
+        other::Vector{T}
+    ) where {T <: Base.IEEEFloat}
     peak = zero(T)
     @inbounds for i in eachindex(m, other)
         a = m[i]
@@ -204,8 +216,10 @@ function _absorb!(::_LinearMessages, m::Vector{T},
 end
 
 # m_{f -> x}(x) = sum_{x_f \ x} f(x_f) prod_{y != x} m_{y -> f}(y), x at position k.
-function _factor_message(A::_MessageArithmetic, st::_BPState{T}, f::Int,
-                         k::Int) where {T}
+function _factor_message(
+        A::_MessageArithmetic, st::_BPState{T}, f::Int,
+        k::Int
+    ) where {T}
     fac = st.factors[f]
     nd = ndims(fac)
     nd == 1 && return copy(vec(fac.table))
@@ -227,7 +241,7 @@ end
 _combine(::_LinearMessages, t, m) = t .* m
 _combine(::_LogMessages, t, m) = t .+ m
 
-_sum_messages(::_LinearMessages, t, dims) = vec(sum(t; dims=dims))
+_sum_messages(::_LinearMessages, t, dims) = vec(sum(t; dims = dims))
 _sum_messages(::_LogMessages, t, dims) = vec(_logsumexp(t, dims))
 
 # Whether no product of nonzero entries in the message from factor `f` to position `k` can
@@ -236,8 +250,10 @@ _sum_messages(::_LogMessages, t, dims) = vec(_logsumexp(t, dims))
 # so far). The log domain has nothing to check.
 _products_safe(::_LogMessages, st::_BPState, f::Int, k::Int) = true
 _products_safe(::_LinearMessages, st::_BPState, f::Int, k::Int) = true
-function _products_safe(::_LinearMessages, st::_BPState{T}, f::Int,
-                        k::Int) where {T<:Base.IEEEFloat}
+function _products_safe(
+        ::_LinearMessages, st::_BPState{T}, f::Int,
+        k::Int
+    ) where {T <: Base.IEEEFloat}
     low = st.exponents[f]
     low == typemax(Int) && return true
     for (j, m) in enumerate(st.to_factor[f])
@@ -252,9 +268,9 @@ end
 
 # log(sum(exp, t; dims)), with an all `-Inf` slice giving `-Inf` exactly.
 function _logsumexp(t::AbstractArray{T}, dims) where {T}
-    peak = maximum(t; dims=dims)
+    peak = maximum(t; dims = dims)
     shift = map(p -> isfinite(p) ? p : zero(T), peak)
-    return shift .+ log.(sum(exp.(t .- shift); dims=dims))
+    return shift .+ log.(sum(exp.(t .- shift); dims = dims))
 end
 function _logsumexp(m::AbstractVector{T}) where {T}
     peak = maximum(m)
@@ -285,7 +301,7 @@ function _divide!(m::Vector, s)
     m ./= s
     return m
 end
-function _divide!(m::Vector{T}, s::T) where {T<:Base.IEEEFloat}
+function _divide!(m::Vector{T}, s::T) where {T <: Base.IEEEFloat}
     @inbounds for i in eachindex(m)
         q = m[i] / s
         !iszero(m[i]) & (abs(q) < floatmin(T)) && _untrusted()
@@ -299,8 +315,10 @@ function _damp!(::_LinearMessages, new::Vector, old::Vector, damping)
     new .= (1 - damping) .* new .+ damping .* old
     return new
 end
-function _damp!(::_LinearMessages, new::Vector{T}, old::Vector{T},
-                damping) where {T<:Base.IEEEFloat}
+function _damp!(
+        ::_LinearMessages, new::Vector{T}, old::Vector{T},
+        damping
+    ) where {T <: Base.IEEEFloat}
     c = 1 - damping
     @inbounds for i in eachindex(new, old)
         a = new[i]
@@ -309,7 +327,7 @@ function _damp!(::_LinearMessages, new::Vector{T}, old::Vector{T},
         q = damping * b
         x = convert(T, p + q)
         lost = (!iszero(a) & (abs(p) < floatmin(p))) |
-               (!iszero(b) & (abs(q) < floatmin(q))) | issubnormal(x)
+            (!iszero(b) & (abs(q) < floatmin(q))) | issubnormal(x)
         lost && _untrusted()
         new[i] = x
     end
@@ -335,8 +353,10 @@ _distance(::_LinearMessages, new::Vector, old::Vector) = maximum(abs.(new .- old
 _distance(::_LogMessages, new::Vector, old::Vector) = maximum(abs.(exp.(new) .- exp.(old)))
 
 # m_{x -> f}(x) = prod_{g in N(x) \ f} m_{g -> x}(x), for the incidence (f, k) of x.
-function _variable_message(A::_MessageArithmetic, st::_BPState{T}, x::Int, f::Int,
-                           k::Int) where {T}
+function _variable_message(
+        A::_MessageArithmetic, st::_BPState{T}, x::Int, f::Int,
+        k::Int
+    ) where {T}
     m = _unit_message(A, T, length(st.axes[x]))
     for (g, l) in st.incidences[x]
         (g == f && l == k) && continue
@@ -381,7 +401,7 @@ function _sweep!(A::_MessageArithmetic, st::_BPState, damping, schedule::Symbol)
             residual = max(residual, _update_factor!(A, st, f, damping))
         end
     else
-        index = Dict{Symbol,Int}(v => i for (i, v) in enumerate(st.vars))
+        index = Dict{Symbol, Int}(v => i for (i, v) in enumerate(st.vars))
         for f in eachindex(st.factors)
             for (k, v) in enumerate(st.factors[f].vars)
                 st.to_factor[f][k] = _variable_message(A, st, index[v], f, k)
@@ -444,9 +464,11 @@ _scaled(x::AbstractFloat, shift::Int) = ldexp(x, shift)
 _scaled(x::Real, shift::Int) = ldexp(BigFloat(x), shift)
 
 _faithful(original::Array, scaled::Array) = true
-function _faithful(original::Array, scaled::Array{R}) where {R<:Base.IEEEFloat}
-    return all(i -> iszero(original[i]) || abs(scaled[i]) >= floatmin(R),
-               eachindex(original, scaled))
+function _faithful(original::Array, scaled::Array{R}) where {R <: Base.IEEEFloat}
+    return all(
+        i -> iszero(original[i]) || abs(scaled[i]) >= floatmin(R),
+        eachindex(original, scaled)
+    )
 end
 
 # The log domain needs every entry of the graph finite (`FactorDomainError`) and
@@ -459,15 +481,21 @@ function _check_log_entries(fg::FactorGraph, evidence)
         x = f.table[index]
         isfinite(x) || throw(FactorDomainError(:log_domain, copy(f.vars), Tuple(index), x))
         x < 0 &&
-            throw(IndeterminatePosteriorError(Dict{Symbol,Symbol}(evidence),
-                                              "binary64 messages left the normal range, and the log-domain messages have no logarithm for a tolerated negative entry ($(x))"))
+            throw(
+            IndeterminatePosteriorError(
+                Dict{Symbol, Symbol}(evidence),
+                "binary64 messages left the normal range, and the log-domain messages have no logarithm for a tolerated negative entry ($(x))"
+            )
+        )
     end
     return nothing
 end
 
 function _log_potential(::Type{L}, g::Factor) where {L}
-    return _factor(g.vars, g.axes,
-                   map(x -> iszero(x) ? L(-Inf) : _log_entry(L, x), g.table))
+    return _factor(
+        g.vars, g.axes,
+        map(x -> iszero(x) ? L(-Inf) : _log_entry(L, x), g.table)
+    )
 end
 
 _log_entry(::Type{L}, x::AbstractFloat) where {L} = log(convert(L, x))
@@ -523,11 +551,13 @@ Throws [`ScopeError`](@ref) for evidence on unknown variables,
 [`FactorDomainError`](@ref) for an entry that is not finite (in a graph built with
 `check = false`) once the log domain is needed.
 """
-function belief_propagation(fg::FactorGraph{T},
-                            backend::BeliefPropagation=BeliefPropagation();
-                            evidence::AbstractDict{Symbol,Symbol}=Dict{Symbol,Symbol}()) where {T}
+function belief_propagation(
+        fg::FactorGraph{T},
+        backend::BeliefPropagation = BeliefPropagation();
+        evidence::AbstractDict{Symbol, Symbol} = Dict{Symbol, Symbol}()
+    ) where {T}
     _check_query(fg, Symbol[], evidence)
-    ev = Dict{Symbol,Symbol}(evidence)
+    ev = Dict{Symbol, Symbol}(evidence)
     backend.check_evidence && _require_feasible(fg, ev, MinFill())
     conditioned = Factor{T}[]
     for f in fg.factors
@@ -540,8 +570,12 @@ function belief_propagation(fg::FactorGraph{T},
             v = g.table[]
             iszero(v) && _impossible(ev)
             v < 0 &&
-                throw(IndeterminatePosteriorError(ev,
-                                                  "a factor conditioned on the evidence is negative ($(v))"))
+                throw(
+                IndeterminatePosteriorError(
+                    ev,
+                    "a factor conditioned on the evidence is negative ($(v))"
+                )
+            )
         else
             push!(conditioned, g)
         end
@@ -563,8 +597,10 @@ function belief_propagation(fg::FactorGraph{T},
     return _run_bp(_LogMessages(), logs, fg, backend, ev, R, tree)
 end
 
-function _run_bp(A::_MessageArithmetic, potentials::Vector{<:Factor}, fg::FactorGraph,
-                 backend::BeliefPropagation, ev, ::Type{R}, tree::Bool) where {R}
+function _run_bp(
+        A::_MessageArithmetic, potentials::Vector{<:Factor}, fg::FactorGraph,
+        backend::BeliefPropagation, ev, ::Type{R}, tree::Bool
+    ) where {R}
     st = _BPState(A, potentials, fg.axes, ev)
     iterations = 0
     residual = Inf
@@ -578,7 +614,7 @@ function _run_bp(A::_MessageArithmetic, potentials::Vector{<:Factor}, fg::Factor
             break
         end
     end
-    marginals = Dict{Symbol,Factor{R}}()
+    marginals = Dict{Symbol, Factor{R}}()
     for (x, v) in enumerate(st.vars)
         marginals[v] = _convert_factor(R, _belief(A, st, x))
     end
@@ -586,16 +622,22 @@ function _run_bp(A::_MessageArithmetic, potentials::Vector{<:Factor}, fg::Factor
         marginals[v] = _point_mass(R, fg.axes[v], l)
     end
     return marginals,
-           BPDiagnostics(iterations, converged, residual, tree, backend.check_evidence,
-                         A isa _LogMessages)
+        BPDiagnostics(
+            iterations, converged, residual, tree, backend.check_evidence,
+            A isa _LogMessages
+        )
 end
 
 function _infer(backend::BeliefPropagation, fg::FactorGraph, query, evidence)
     _check_query(fg, query, evidence)
     length(query) == 1 ||
-        throw(ScopeError(:infer,
-                         "BeliefPropagation answers single-variable queries only; use VariableElimination or JunctionTree for a joint query",
-                         collect(query)))
+        throw(
+        ScopeError(
+            :infer,
+            "BeliefPropagation answers single-variable queries only; use VariableElimination or JunctionTree for a joint query",
+            collect(query)
+        )
+    )
     marginals, diagnostics = belief_propagation(fg, backend; evidence)
     return marginals[query[1]], diagnostics
 end

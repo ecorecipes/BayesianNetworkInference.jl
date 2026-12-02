@@ -42,47 +42,72 @@ The model bridge calls this with the kernels, parents and a topological order
 read off a `BayesModel`; [`empirical_marginal`](@ref) turns the result into
 factors comparable with exact posteriors.
 """
-function ancestral_sample(kernels::AbstractVector{<:Pair{Symbol,<:FiniteKernel}},
-                          order::AbstractVector{Symbol},
-                          parents::AbstractDict{Symbol,<:AbstractVector{Symbol}},
-                          n::Integer; rng::AbstractRNG=default_rng())
-    return ancestral_sample(Dict{Symbol,FiniteKernel}(kernels), order, parents, n; rng)
+function ancestral_sample(
+        kernels::AbstractVector{<:Pair{Symbol, <:FiniteKernel}},
+        order::AbstractVector{Symbol},
+        parents::AbstractDict{Symbol, <:AbstractVector{Symbol}},
+        n::Integer; rng::AbstractRNG = default_rng()
+    )
+    return ancestral_sample(Dict{Symbol, FiniteKernel}(kernels), order, parents, n; rng)
 end
 
-function ancestral_sample(kernels::AbstractDict{Symbol,<:FiniteKernel},
-                          order::AbstractVector{Symbol},
-                          parents::AbstractDict{Symbol,<:AbstractVector{Symbol}},
-                          n::Integer; rng::AbstractRNG=default_rng())
+function ancestral_sample(
+        kernels::AbstractDict{Symbol, <:FiniteKernel},
+        order::AbstractVector{Symbol},
+        parents::AbstractDict{Symbol, <:AbstractVector{Symbol}},
+        n::Integer; rng::AbstractRNG = default_rng()
+    )
     n >= 0 || throw(ArgumentError("number of samples must be non-negative, got $n"))
-    allunique(order) ||
-        throw(ScopeError(:ancestral_sample, "sampling order repeats variables",
-                         collect(order)))
-    missing_vars = [v for v in keys(kernels) if !(v in order)]
-    extra = [v for v in order if !haskey(kernels, v)]
+    order_syms = collect(Symbol, order)
+    allunique(order_syms) ||
+        throw(
+        ScopeError(
+            :ancestral_sample, "sampling order repeats variables",
+            order_syms
+        )
+    )
+    missing_vars = [v for v in keys(kernels) if !(v in order_syms)]
+    extra = [v for v in order_syms if !haskey(kernels, v)]
     isempty(missing_vars) && isempty(extra) ||
-        throw(ScopeError(:ancestral_sample,
-                         "sampling order must be a permutation of the kernel names",
-                         vcat(missing_vars, extra)))
-    position = Dict{Symbol,Int}(v => j for (j, v) in enumerate(order))
-    m = length(order)
+        throw(
+        ScopeError(
+            :ancestral_sample,
+            "sampling order must be a permutation of the kernel names",
+            vcat(missing_vars, extra)
+        )
+    )
+    position = Dict{Symbol, Int}(v => j for (j, v) in enumerate(order_syms))
+    m = length(order_syms)
     axes = Vector{FiniteAxis}(undef, m)
     parent_cols = Vector{Vector{Int}}(undef, m)
     tables = Vector{Array{Float64}}(undef, m)
-    for (j, v) in enumerate(order)
-        k = kernels[v]
+    for (j, v) in enumerate(order_syms)
+        k = kernels[v]::FiniteKernel
         ps = get(parents, v, Symbol[])
         ndims(k.codom) == 1 ||
-            throw(ShapeError(:ancestral_sample,
-                             "kernel of $(repr(v)) must have one output axis", 1,
-                             ndims(k.codom)))
+            throw(
+            ShapeError(
+                :ancestral_sample,
+                "kernel of $(repr(v)) must have one output axis", 1,
+                ndims(k.codom)
+            )
+        )
         ndims(k.dom) == length(ps) ||
-            throw(ShapeError(:ancestral_sample,
-                             "kernel of $(repr(v)) must have one input axis per parent",
-                             length(ps), ndims(k.dom)))
+            throw(
+            ShapeError(
+                :ancestral_sample,
+                "kernel of $(repr(v)) must have one input axis per parent",
+                length(ps), ndims(k.dom)
+            )
+        )
         late = [p for p in ps if !haskey(position, p) || position[p] >= j]
         isempty(late) ||
-            throw(ScopeError(:ancestral_sample,
-                             "parents of $(repr(v)) must be sampled before it", late))
+            throw(
+            ScopeError(
+                :ancestral_sample,
+                "parents of $(repr(v)) must be sampled before it", late
+            )
+        )
         axes[j] = FiniteAxis(v, labels(k.codom.axes[1]))
         parent_cols[j] = Int[position[p] for p in ps]
         tables[j] = Array{Float64}(k.table)
@@ -94,7 +119,7 @@ function ancestral_sample(kernels::AbstractDict{Symbol,<:FiniteKernel},
         idx[i, j] = _sample_categorical(rng, col)
     end
     states = [axes[j].labels[idx[i, j]] for i in 1:n, j in 1:m]
-    return AncestralSamples(collect(Symbol, order), axes, states)
+    return AncestralSamples(order_syms, axes, states)
 end
 
 function _sample_categorical(rng::AbstractRNG, p::AbstractVector{<:Real})
@@ -120,8 +145,12 @@ function empirical_marginal(s::AncestralSamples, vars::AbstractVector{Symbol})
     for v in vars
         j = findfirst(==(v), s.vars)
         j === nothing &&
-            throw(ScopeError(:empirical_marginal, "variable $(repr(v)) was not sampled",
-                             [v]))
+            throw(
+            ScopeError(
+                :empirical_marginal, "variable $(repr(v)) was not sampled",
+                [v]
+            )
+        )
         push!(cols, j)
     end
     allunique(cols) ||
@@ -130,8 +159,12 @@ function empirical_marginal(s::AncestralSamples, vars::AbstractVector{Symbol})
     counts = zeros(Float64, Tuple(map(length, axes)))
     n = length(s)
     for i in 1:n
-        ci = CartesianIndex(ntuple(l -> label_index(axes[l], s.states[i, cols[l]]),
-                                   length(cols)))
+        ci = CartesianIndex(
+            ntuple(
+                l -> label_index(axes[l], s.states[i, cols[l]]),
+                length(cols)
+            )
+        )
         counts[ci] += 1
     end
     n == 0 && return _factor(collect(Symbol, vars), axes, counts)

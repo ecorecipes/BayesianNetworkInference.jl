@@ -1,21 +1,21 @@
 # Model-level inference and sampling: `infer`, `posterior` and
 # `ancestral_sample` on a `BayesModel`, through `compile`.
 
-_evidence_dict(ev::AbstractDict{Symbol,Symbol}) = Dict{Symbol,Symbol}(ev)
-_evidence_dict(ev::AbstractVector{<:Pair{Symbol,Symbol}}) = Dict{Symbol,Symbol}(ev)
-_evidence_dict(ev::Pair{Symbol,Symbol}) = Dict{Symbol,Symbol}(ev)
+_evidence_dict(ev::AbstractDict{Symbol, Symbol}) = Dict{Symbol, Symbol}(ev)
+_evidence_dict(ev::AbstractVector{<:Pair{Symbol, Symbol}}) = Dict{Symbol, Symbol}(ev)
+_evidence_dict(ev::Pair{Symbol, Symbol}) = Dict{Symbol, Symbol}(ev)
 
 # The evidence recorded on the model merged with the explicit evidence; the
 # explicit entries win.
 function _model_evidence(m::BayesModel, ev)
-    return merge(Dict{Symbol,Symbol}(BayesianNetworks.evidence(m)), _evidence_dict(ev))
+    return merge(Dict{Symbol, Symbol}(BayesianNetworks.evidence(m)), _evidence_dict(ev))
 end
 
 # Model-level entry points name the model's variables and states, so an unknown name is
 # `BayesianNetworks`' `UnknownVariableError` or `UnknownStateError`, as `marginal` raises
 # (ADR 0015). The factor-graph methods keep `ScopeError` and `InvalidAxisError`: a factor
 # graph has no model to name.
-function _check_labels(m::BayesModel, vars, ev=Dict{Symbol,Symbol}())
+function _check_labels(m::BayesModel, vars, ev = Dict{Symbol, Symbol}())
     for x in vars
         _check_variable(m, x)
     end
@@ -60,29 +60,39 @@ function _tolerance_budget(fg::FactorGraph, atol::Real)
 end
 
 # `query()`, a posterior under `ev` from `backend`, under the rule.
-function _under_tolerance(query, fg::FactorGraph, ev::AbstractDict, budget,
-                          backend::InferenceBackend)
+function _under_tolerance(
+        query, fg::FactorGraph, ev::AbstractDict, budget,
+        backend::InferenceBackend
+    )
     budget === nothing && return query()
     _check_tolerance_budget(fg, ev, budget, backend)
     return Base.ScopedValues.with(query, _MODEL_QUERY => _ModelQuery(isempty(ev)))
 end
 
-function _check_tolerance_budget(fg::FactorGraph, ev::AbstractDict, budget,
-                                 backend::InferenceBackend)
+function _check_tolerance_budget(
+        fg::FactorGraph, ev::AbstractDict, budget,
+        backend::InferenceBackend
+    )
     (budget === nothing || isempty(ev) || !_certifies_evidence(backend)) && return nothing
     order = _schedule(backend)
     _takes_part(fg, ev, order) || return nothing
-    mass = variable_elimination(fg, Symbol[]; evidence=ev, order)[1].table[]
+    mass = variable_elimination(fg, Symbol[]; evidence = ev, order)[1].table[]
     (isfinite(mass) && mass > budget) && return nothing
-    return throw(IndeterminatePosteriorError(Dict{Symbol,Symbol}(ev),
-                                             "the evidence mass $(mass) is within the tolerance budget $(budget) of zero"))
+    return throw(
+        IndeterminatePosteriorError(
+            Dict{Symbol, Symbol}(ev),
+            "the evidence mass $(mass) is within the tolerance budget $(budget) of zero"
+        )
+    )
 end
 
 _certifies_evidence(::InferenceBackend) = true
 _certifies_evidence(backend::BeliefPropagation) = backend.check_evidence
 
-const _OrderedBackend = Union{VariableElimination,JunctionTree,LogVariableElimination,
-                              LogJunctionTree}
+const _OrderedBackend = Union{
+    VariableElimination, JunctionTree, LogVariableElimination,
+    LogJunctionTree,
+}
 _schedule(backend::_OrderedBackend) = backend.order
 _schedule(::InferenceBackend) = MinFill()
 
@@ -146,29 +156,33 @@ julia> infer(observe(m, :Vegetation => :dense), :Occupancy)[1] ≈
 true
 ```
 """
-function infer(m::BayesModel, query::AbstractVector{Symbol};
-               evidence=Dict{Symbol,Symbol}(),
-               backend::InferenceBackend=VariableElimination(),
-               atol::Real=BayesianNetworks.DEFAULT_ATOL,
-               exact::Bool=false)
-    fg = compile(m; atol=atol, exact=exact)
+function infer(
+        m::BayesModel, query::AbstractVector{Symbol};
+        evidence = Dict{Symbol, Symbol}(),
+        backend::InferenceBackend = VariableElimination(),
+        atol::Real = BayesianNetworks.DEFAULT_ATOL,
+        exact::Bool = false
+    )
+    fg = compile(m; atol = atol, exact = exact)
     ev = _model_evidence(m, evidence)
     _check_labels(m, query, ev)
     # An empty query returns the unnormalised mass (ADR 0011), which may be tiny or negative.
-    isempty(query) && return infer(fg, query; evidence=ev, backend)
+    isempty(query) && return infer(fg, query; evidence = ev, backend)
     return _under_tolerance(fg, ev, _tolerance_budget(fg, atol), backend) do
-        return infer(fg, query; evidence=ev, backend)
+        return infer(fg, query; evidence = ev, backend)
     end
 end
 infer(m::BayesModel, query::Symbol; kwargs...) = infer(m, [query]; kwargs...)
 
-function log_evidence_probability(m::BayesModel; evidence=Dict{Symbol,Symbol}(),
-                                  order::EliminationStrategy=MinFill(),
-                                  atol::Real=BayesianNetworks.DEFAULT_ATOL)
+function log_evidence_probability(
+        m::BayesModel; evidence = Dict{Symbol, Symbol}(),
+        order::EliminationStrategy = MinFill(),
+        atol::Real = BayesianNetworks.DEFAULT_ATOL
+    )
     fg = compile(m; atol)
     ev = _model_evidence(m, evidence)
     _check_labels(m, Symbol[], ev)
-    return log_evidence_probability(fg; evidence=ev, order)
+    return log_evidence_probability(fg; evidence = ev, order)
 end
 
 """
@@ -198,14 +212,16 @@ julia> ms[:Vegetation].table
  1.0
 ```
 """
-function all_marginals(m::BayesModel; evidence=Dict{Symbol,Symbol}(),
-                       backend::InferenceBackend=JunctionTree(),
-                       atol::Real=BayesianNetworks.DEFAULT_ATOL)
-    fg = compile(m; atol=atol)
+function all_marginals(
+        m::BayesModel; evidence = Dict{Symbol, Symbol}(),
+        backend::InferenceBackend = JunctionTree(),
+        atol::Real = BayesianNetworks.DEFAULT_ATOL
+    )
+    fg = compile(m; atol = atol)
     ev = _model_evidence(m, evidence)
     _check_labels(m, Symbol[], ev)
     return _under_tolerance(fg, ev, _tolerance_budget(fg, atol), backend) do
-        return all_marginals(fg; evidence=ev, backend)
+        return all_marginals(fg; evidence = ev, backend)
     end
 end
 
@@ -228,7 +244,7 @@ julia> round(p[:present]; digits=4)
 """
 function posterior(m::BayesModel, var::Symbol; kwargs...)
     f, _ = infer(m, [var]; kwargs...)
-    return Dict{Symbol,Float64}(l => p for (l, p) in zip(axis(f, var).labels, f.table))
+    return Dict{Symbol, Float64}(l => p for (l, p) in zip(axis(f, var).labels, f.table))
 end
 
 # Sampling
@@ -248,9 +264,11 @@ The columns of the result follow the topological order of the model. Throws
 `BayesianNetworks.sample(m, n)` draws the same distribution as a vector of
 dictionaries; convert its output with `AncestralSamples(m, samples)` to compare it with exact posteriors through [`empirical_marginal`](@ref).
 """
-function ancestral_sample(m::BayesModel, n::Integer; rng::AbstractRNG=default_rng(),
-                          atol::Real=BayesianNetworks.DEFAULT_ATOL)
-    kernels, order, parent_names, _ = _model_kernels(m; atol=atol)
+function ancestral_sample(
+        m::BayesModel, n::Integer; rng::AbstractRNG = default_rng(),
+        atol::Real = BayesianNetworks.DEFAULT_ATOL
+    )
+    kernels, order, parent_names, _ = _model_kernels(m; atol = atol)
     return ancestral_sample(kernels, order, parent_names, n; rng)
 end
 
@@ -265,8 +283,10 @@ can turn them into factors. Every dictionary must assign every variable
 ([`ScopeError`](@ref) otherwise) one of its states
 (`FiniteKernels.InvalidAxisError` otherwise).
 """
-function AncestralSamples(m::BayesModel,
-                          samples::AbstractVector{<:AbstractDict{Symbol,Symbol}})
+function AncestralSamples(
+        m::BayesModel,
+        samples::AbstractVector{<:AbstractDict{Symbol, Symbol}}
+    )
     bn = syntax(m)
     order = Symbol[variable_name(bn, v) for v in topological_order(bn)]
     axes = FiniteAxis[FiniteAxis(x, states(bn, x)) for x in order]
@@ -275,8 +295,12 @@ function AncestralSamples(m::BayesModel,
     for (i, s) in enumerate(samples)
         absent = [x for x in order if !haskey(s, x)]
         isempty(absent) ||
-            throw(ScopeError(:AncestralSamples, "sample $i does not assign every variable",
-                             absent))
+            throw(
+            ScopeError(
+                :AncestralSamples, "sample $i does not assign every variable",
+                absent
+            )
+        )
         for (j, x) in enumerate(order)
             label_index(axes[j], s[x])    # validates the state
             states_[i, j] = s[x]
@@ -292,13 +316,17 @@ The relative frequencies of `vars` (a variable or a vector of variables) among
 `samples` drawn by `BayesianNetworks.sample(m, n)`, as a normalised factor:
 `empirical_marginal(AncestralSamples(m, samples), vars)`.
 """
-function empirical_marginal(m::BayesModel,
-                            samples::AbstractVector{<:AbstractDict{Symbol,Symbol}},
-                            vars::AbstractVector{Symbol})
+function empirical_marginal(
+        m::BayesModel,
+        samples::AbstractVector{<:AbstractDict{Symbol, Symbol}},
+        vars::AbstractVector{Symbol}
+    )
     return empirical_marginal(AncestralSamples(m, samples), vars)
 end
-function empirical_marginal(m::BayesModel,
-                            samples::AbstractVector{<:AbstractDict{Symbol,Symbol}},
-                            var::Symbol)
+function empirical_marginal(
+        m::BayesModel,
+        samples::AbstractVector{<:AbstractDict{Symbol, Symbol}},
+        var::Symbol
+    )
     return empirical_marginal(m, samples, [var])
 end

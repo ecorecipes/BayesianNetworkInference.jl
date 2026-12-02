@@ -15,21 +15,29 @@ struct FactorGraphBackend end
 # semantics, in the shape that `ancestral_sample` and `compile` consume.
 # Throws `CompileError` for an open model or missing kernels, and the typed
 # exceptions of `BayesianNetworks.validate` for anything else.
-function _model_kernels(m::BayesModel; atol::Real=BayesianNetworks.DEFAULT_ATOL)
+function _model_kernels(m::BayesModel; atol::Real = BayesianNetworks.DEFAULT_ATOL)
     bn = syntax(m)
     open_vars = Symbol[variable_name(bn, v) for v in exogenous(bn)]
     isempty(open_vars) ||
-        throw(CompileError("the model is open: every variable needs a mechanism",
-                           open_vars))
+        throw(
+        CompileError(
+            "the model is open: every variable needs a mechanism",
+            open_vars
+        )
+    )
     absent = missing_kernels(m)
     isempty(absent) ||
-        throw(CompileError("the model has mechanisms without a kernel; bind them with bind_kernel or bind_cpt",
-                           absent))
-    BayesianNetworks.validate(m; closed=true, unique_names=true, semantics=true, atol=atol)
+        throw(
+        CompileError(
+            "the model has mechanisms without a kernel; bind them with bind_kernel or bind_cpt",
+            absent
+        )
+    )
+    BayesianNetworks.validate(m; closed = true, unique_names = true, semantics = true, atol = atol)
     order = Symbol[variable_name(bn, v) for v in topological_order(bn)]
-    kernels = Dict{Symbol,FiniteKernel}()
-    parent_names = Dict{Symbol,Vector{Symbol}}()
-    mechanism = Dict{Symbol,Tuple{Symbol,Int}}()
+    kernels = Dict{Symbol, FiniteKernel}()
+    parent_names = Dict{Symbol, Vector{Symbol}}()
+    mechanism = Dict{Symbol, Tuple{Symbol, Int}}()
     for x in order
         mech = mechanism_of(bn, x)
         kernels[x] = kernel(m, x)
@@ -81,9 +89,11 @@ julia> fg.provenance[1]
 (variable = :Climate, mechanism = :Climate_mechanism, id = 5)
 ```
 """
-function compile(m::BayesModel, ::FactorGraphBackend=FactorGraphBackend();
-                 atol::Real=BayesianNetworks.DEFAULT_ATOL, exact::Bool=false)
-    kernels, order, parent_names, mechanism = _model_kernels(m; atol=atol)
+function compile(
+        m::BayesModel, ::FactorGraphBackend = FactorGraphBackend();
+        atol::Real = BayesianNetworks.DEFAULT_ATOL, exact::Bool = false
+    )
+    kernels, order, parent_names, mechanism = _model_kernels(m; atol = atol)
     T = exact ? Rational{BigInt} : Float64
     factors = Factor{T}[]
     provenance = Any[]
@@ -91,7 +101,7 @@ function compile(m::BayesModel, ::FactorGraphBackend=FactorGraphBackend();
         f = Factor(kernels[x], parent_names[x], x)
         push!(factors, _convert_factor(T, f))
         name, id = mechanism[x]
-        push!(provenance, (variable=x, mechanism=name, id=id))
+        push!(provenance, (variable = x, mechanism = name, id = id))
     end
     return FactorGraph{T}(factors, provenance)
 end

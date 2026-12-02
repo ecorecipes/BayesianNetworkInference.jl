@@ -6,10 +6,10 @@ Variable elimination with centered log-domain factors. Structural zeros remain
 normalization. Returns Float64 factors and [`LogInferenceDiagnostics`](@ref).
 The ordinary [`VariableElimination`](@ref) backend remains the default.
 """
-struct LogVariableElimination{O<:EliminationStrategy} <: InferenceBackend
+struct LogVariableElimination{O <: EliminationStrategy} <: InferenceBackend
     order::O
 end
-function LogVariableElimination(; order::EliminationStrategy=MinFill())
+function LogVariableElimination(; order::EliminationStrategy = MinFill())
     return LogVariableElimination(order)
 end
 
@@ -34,13 +34,17 @@ end
 # Log-domain factors and their operations are in arithmetic.jl; the elimination itself is
 # the shared driver `_eliminate` (variable_elimination.jl).
 function _log_eliminate(fg::FactorGraph, query, evidence, order)
-    result, elimination, largest, multiplications, width = _eliminate(_LogDomain(), fg,
-                                                                      query, evidence,
-                                                                      order)
+    result, elimination, largest, multiplications, width = _eliminate(
+        _LogDomain(), fg,
+        query, evidence,
+        order
+    )
     log_mass = _log_mass(result)
     return result,
-           LogInferenceDiagnostics(elimination, largest, multiplications, width, log_mass,
-                                   _log_mass_status(log_mass))
+        LogInferenceDiagnostics(
+            elimination, largest, multiplications, width, log_mass,
+            _log_mass_status(log_mass)
+        )
 end
 
 """
@@ -54,13 +58,17 @@ log mass remains available in the diagnostics. A nonempty query with truly
 zero support (`mass_status == :zero`) throws
 `BayesianNetworks.ImpossibleEvidenceError`; an underflowed mass does not.
 """
-function log_variable_elimination(fg::FactorGraph, query::AbstractVector{Symbol};
-                                  evidence::AbstractDict{Symbol,Symbol}=Dict{Symbol,Symbol}(),
-                                  order::EliminationStrategy=MinFill())
+function log_variable_elimination(
+        fg::FactorGraph, query::AbstractVector{Symbol};
+        evidence::AbstractDict{Symbol, Symbol} = Dict{Symbol, Symbol}(),
+        order::EliminationStrategy = MinFill()
+    )
     result, diagnostics = _log_eliminate(fg, query, evidence, order)
     if isempty(query)
-        return _factor(Symbol[], FiniteAxis[],
-                       fill(exp(diagnostics.log_evidence_probability))), diagnostics
+        return _factor(
+                Symbol[], FiniteAxis[],
+                fill(exp(diagnostics.log_evidence_probability))
+            ), diagnostics
     end
     diagnostics.mass_status == :zero && _impossible(evidence)
     return _normalized(_LogDomain(), result, evidence), diagnostics
@@ -70,7 +78,7 @@ function log_variable_elimination(fg::FactorGraph, query::Symbol; kwargs...)
 end
 
 function _infer(backend::LogVariableElimination, fg::FactorGraph, query, evidence)
-    return log_variable_elimination(fg, query; evidence, order=backend.order)
+    return log_variable_elimination(fg, query; evidence, order = backend.order)
 end
 
 """
@@ -85,16 +93,18 @@ has a finite log value. Model evidence is merged with explicit evidence as in
 The calibration method reads the already-computed log mass without rerunning
 message passing.
 """
-function log_evidence_probability(fg::FactorGraph;
-                                  evidence::AbstractDict{Symbol,Symbol}=Dict{Symbol,Symbol}(),
-                                  order::EliminationStrategy=MinFill())
+function log_evidence_probability(
+        fg::FactorGraph;
+        evidence::AbstractDict{Symbol, Symbol} = Dict{Symbol, Symbol}(),
+        order::EliminationStrategy = MinFill()
+    )
     return last(_log_eliminate(fg, Symbol[], evidence, order)).log_evidence_probability
 end
 
 function _all_marginals(backend::LogVariableElimination, fg::FactorGraph, evidence)
-    log_evidence_probability(fg; evidence, order=backend.order) == -Inf &&
+    log_evidence_probability(fg; evidence, order = backend.order) == -Inf &&
         _impossible(evidence)
     return _collect_marginals(fg, evidence, Float64) do v
-        return first(log_variable_elimination(fg, [v]; evidence, order=backend.order))
+        return first(log_variable_elimination(fg, [v]; evidence, order = backend.order))
     end
 end

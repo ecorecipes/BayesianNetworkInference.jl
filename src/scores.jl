@@ -23,7 +23,7 @@ One observation: a `Dict{Symbol,Symbol}` from variable name to observed state
 label. A case may be **complete** (every variable of the model) or **partial**
 (any subset); the variables it omits are simply not entered as evidence.
 """
-const Case = Dict{Symbol,Symbol}
+const Case = Dict{Symbol, Symbol}
 
 """
     Cases(rows::AbstractVector{<:AbstractDict{Symbol,Symbol}})
@@ -57,7 +57,7 @@ struct Cases <: AbstractVector{Case}
     variables::Vector{Symbol}
 end
 
-function Cases(rows::AbstractVector{<:AbstractDict{Symbol,Symbol}})
+function Cases(rows::AbstractVector{<:AbstractDict{Symbol, Symbol}})
     cases = Case[Case(r) for r in rows]
     vars = Symbol[]
     seen = Set{Symbol}()
@@ -83,8 +83,10 @@ Every variable observed in at least one case, in order of first appearance.
 variables(c::Cases) = c.variables
 
 function Base.show(io::IO, c::Cases)
-    return print(io, "Cases with ", length(c.cases), " observations over ",
-                 length(c.variables), " variables")
+    return print(
+        io, "Cases with ", length(c.cases), " observations over ",
+        length(c.variables), " variables"
+    )
 end
 
 # A dataset is usually long; print a summary and the first few rows rather than
@@ -92,7 +94,7 @@ end
 function Base.show(io::IO, ::MIME"text/plain", c::Cases)
     show(io, c)
     for i in 1:min(3, length(c.cases))
-        print(io, "\n  ", i, ": ", sort!(collect(c.cases[i]); by=first))
+        print(io, "\n  ", i, ": ", sort!(collect(c.cases[i]); by = first))
     end
     length(c.cases) > 3 && print(io, "\n  ... (", length(c.cases) - 3, " more)")
     return nothing
@@ -106,8 +108,10 @@ The rows of a sample table as complete cases, so that
 model with a seeded generator.
 """
 function Cases(samples::AncestralSamples)
-    rows = Case[Case(v => samples.states[i, j] for (j, v) in enumerate(samples.vars))
-                for i in 1:size(samples.states, 1)]
+    rows = Case[
+        Case(v => samples.states[i, j] for (j, v) in enumerate(samples.vars))
+            for i in 1:size(samples.states, 1)
+    ]
     return Cases(rows)
 end
 
@@ -141,8 +145,10 @@ Base.size(p::Predictions) = size(p.probabilities)
 Base.length(p::Predictions) = size(p.probabilities, 1)
 
 function Base.show(io::IO, p::Predictions)
-    return print(io, "Predictions of ", repr(p.target), " for ", length(p), " cases over ",
-                 size(p.probabilities, 2), " states")
+    return print(
+        io, "Predictions of ", repr(p.target), " for ", length(p), " cases over ",
+        size(p.probabilities, 2), " states"
+    )
 end
 
 # The column of `p` holding `state`.
@@ -153,9 +159,13 @@ end
 function _require_outcomes(p::Predictions, op::Symbol)
     missing_at = findall(iszero, p.outcomes)
     isempty(missing_at) ||
-        throw(ScopeError(op,
-                         "cases $(first(missing_at, 5)) do not record the target $(repr(p.target)); a score needs the observed outcome",
-                         [p.target]))
+        throw(
+        ScopeError(
+            op,
+            "cases $(first(missing_at, 5)) do not record the target $(repr(p.target)); a score needs the observed outcome",
+            [p.target]
+        )
+    )
     return nothing
 end
 
@@ -188,18 +198,22 @@ rule for tolerated entries in `[-atol, 0)` of the model-level [`infer`](@ref), a
 `BayesianNetworks.IndeterminatePosteriorError` for a case exactly where `infer` and
 `BayesianNetworks.marginal` would.
 """
-function predict(fg::FactorGraph, cases, target::Symbol;
-                 evidence_vars::Union{Nothing,AbstractVector{Symbol}}=nothing,
-                 backend::InferenceBackend=VariableElimination(),
-                 base_evidence::AbstractDict{Symbol,Symbol}=Dict{Symbol,Symbol}())
+function predict(
+        fg::FactorGraph, cases, target::Symbol;
+        evidence_vars::Union{Nothing, AbstractVector{Symbol}} = nothing,
+        backend::InferenceBackend = VariableElimination(),
+        base_evidence::AbstractDict{Symbol, Symbol} = Dict{Symbol, Symbol}()
+    )
     return _predict(fg, cases, target, evidence_vars, backend, base_evidence, nothing)
 end
 
 # `budget` is the model's tolerance budget (`_tolerance_budget`, model_inference.jl): every
 # case's posterior is asked for under the rule for tolerated entries; `nothing` on a factor
 # graph, which has no tolerance.
-function _predict(fg::FactorGraph, cases, target::Symbol, evidence_vars, backend,
-                  base_evidence, budget)
+function _predict(
+        fg::FactorGraph, cases, target::Symbol, evidence_vars, backend,
+        base_evidence, budget
+    )
     cs = Cases(cases)
     haskey(fg.axes, target) ||
         throw(ScopeError(:predict, "the target is not a variable of the model", [target]))
@@ -210,20 +224,30 @@ function _predict(fg::FactorGraph, cases, target::Symbol, evidence_vars, backend
     end
     unknown = [v for v in ev_vars if !haskey(fg.axes, v)]
     isempty(unknown) ||
-        throw(ScopeError(:predict, "evidence variables are not variables of the model",
-                         unknown))
+        throw(
+        ScopeError(
+            :predict, "evidence variables are not variables of the model",
+            unknown
+        )
+    )
     target in ev_vars &&
-        throw(ScopeError(:predict, "the target cannot be one of the evidence variables",
-                         [target]))
+        throw(
+        ScopeError(
+            :predict, "the target cannot be one of the evidence variables",
+            [target]
+        )
+    )
     ax = fg.axes[target]
     probs = Matrix{Float64}(undef, length(cs), length(ax))
     outcomes = zeros(Int, length(cs))
     for (i, case) in enumerate(cs)
-        ev = merge(Dict{Symbol,Symbol}(base_evidence),
-                   Dict{Symbol,Symbol}(v => case[v] for v in ev_vars if haskey(case, v)))
+        ev = merge(
+            Dict{Symbol, Symbol}(base_evidence),
+            Dict{Symbol, Symbol}(v => case[v] for v in ev_vars if haskey(case, v))
+        )
         delete!(ev, target)
         f = _under_tolerance(fg, ev, budget, backend) do
-            return first(infer(fg, [target]; evidence=ev, backend))
+            return first(infer(fg, [target]; evidence = ev, backend))
         end
         probs[i, :] = f.table
         haskey(case, target) && (outcomes[i] = label_index(ax, case[target]))
@@ -249,16 +273,20 @@ function _check_case_labels(m::BayesModel, cs::Cases, target::Symbol, evidence_v
     return nothing
 end
 
-function predict(m::BayesModel, cases, target::Symbol;
-                 evidence_vars::Union{Nothing,AbstractVector{Symbol}}=nothing,
-                 backend::InferenceBackend=VariableElimination(),
-                 atol::Real=BayesianNetworks.DEFAULT_ATOL)
-    fg = compile(m; atol=atol)
+function predict(
+        m::BayesModel, cases, target::Symbol;
+        evidence_vars::Union{Nothing, AbstractVector{Symbol}} = nothing,
+        backend::InferenceBackend = VariableElimination(),
+        atol::Real = BayesianNetworks.DEFAULT_ATOL
+    )
+    fg = compile(m; atol = atol)
     cs = Cases(cases)
     _check_case_labels(m, cs, target, evidence_vars)
-    return _predict(fg, cs, target, evidence_vars, backend,
-                    Dict{Symbol,Symbol}(BayesianNetworks.evidence(m)),
-                    _tolerance_budget(fg, atol))
+    return _predict(
+        fg, cs, target, evidence_vars, backend,
+        Dict{Symbol, Symbol}(BayesianNetworks.evidence(m)),
+        _tolerance_budget(fg, atol)
+    )
 end
 
 """
@@ -271,10 +299,10 @@ network that does not beat this baseline on the proper scores of
 [`evaluate`](@ref) has not been shown to be useful for the target.
 """
 function baseline(fg::FactorGraph, cases, target::Symbol; kwargs...)
-    return predict(fg, cases, target; evidence_vars=Symbol[], kwargs...)
+    return predict(fg, cases, target; evidence_vars = Symbol[], kwargs...)
 end
 function baseline(m::BayesModel, cases, target::Symbol; kwargs...)
-    return predict(m, cases, target; evidence_vars=Symbol[], kwargs...)
+    return predict(m, cases, target; evidence_vars = Symbol[], kwargs...)
 end
 
 # Proper scoring rules
@@ -300,12 +328,18 @@ the same squared error; halve it to compare with binary-only software.
 
 Throws [`ScopeError`](@ref) if a case does not record the observed state.
 """
-function brier_score(probabilities::AbstractMatrix{<:Real},
-                     outcomes::AbstractVector{<:Integer})
+function brier_score(
+        probabilities::AbstractMatrix{<:Real},
+        outcomes::AbstractVector{<:Integer}
+    )
     n, _ = size(probabilities)
     length(outcomes) == n ||
-        throw(ShapeError(:brier_score, "one outcome per row of the prediction table", n,
-                         length(outcomes)))
+        throw(
+        ShapeError(
+            :brier_score, "one outcome per row of the prediction table", n,
+            length(outcomes)
+        )
+    )
     total = 0.0
     for i in 1:n
         for k in axes(probabilities, 2)
@@ -339,12 +373,18 @@ by returning `-Inf`. Because a single such case would then hide every other
 difference, the default floors the probability at `1e-12` (about `-27.6`
 nats per case); state the floor whenever a log score is reported.
 """
-function log_score(probabilities::AbstractMatrix{<:Real},
-                   outcomes::AbstractVector{<:Integer}; floor::Real=1e-12)
+function log_score(
+        probabilities::AbstractMatrix{<:Real},
+        outcomes::AbstractVector{<:Integer}; floor::Real = 1.0e-12
+    )
     n, _ = size(probabilities)
     length(outcomes) == n ||
-        throw(ShapeError(:log_score, "one outcome per row of the prediction table", n,
-                         length(outcomes)))
+        throw(
+        ShapeError(
+            :log_score, "one outcome per row of the prediction table", n,
+            length(outcomes)
+        )
+    )
     floor >= 0 ||
         throw(ArgumentError("floor must be non-negative, got floor = $floor"))
     total = 0.0
@@ -372,12 +412,18 @@ A strictly proper rule ([GneitingRaftery2007](@cite), section 4.1) that, unlike
 [`log_score`](@ref), stays finite when a realised outcome was given
 probability zero. A row that is identically zero contributes zero.
 """
-function spherical_score(probabilities::AbstractMatrix{<:Real},
-                         outcomes::AbstractVector{<:Integer})
+function spherical_score(
+        probabilities::AbstractMatrix{<:Real},
+        outcomes::AbstractVector{<:Integer}
+    )
     n, _ = size(probabilities)
     length(outcomes) == n ||
-        throw(ShapeError(:spherical_score, "one outcome per row of the prediction table",
-                         n, length(outcomes)))
+        throw(
+        ShapeError(
+            :spherical_score, "one outcome per row of the prediction table",
+            n, length(outcomes)
+        )
+    )
     total = 0.0
     for i in 1:n
         nrm = sqrt(sum(abs2, view(probabilities, i, :)))
@@ -411,17 +457,21 @@ struct CalibrationCurve
 end
 
 function Base.show(io::IO, c::CalibrationCurve)
-    return print(io, "CalibrationCurve with ", length(c.counts), " bins over ",
-                 sum(c.counts), " cases (ECE ", round(calibration_error(c); digits=4), ")")
+    return print(
+        io, "CalibrationCurve with ", length(c.counts), " bins over ",
+        sum(c.counts), " cases (ECE ", round(calibration_error(c); digits = 4), ")"
+    )
 end
 
 function Base.show(io::IO, ::MIME"text/plain", c::CalibrationCurve)
     show(io, c)
     print(io, "\n  centre  predicted   observed  count")
     for i in eachindex(c.counts)
-        print(io, "\n  ", lpad(round(c.centres[i]; digits=3), 6), "  ",
-              lpad(round(c.predicted[i]; digits=4), 9), "  ",
-              lpad(round(c.observed[i]; digits=4), 9), "  ", lpad(c.counts[i], 5))
+        print(
+            io, "\n  ", lpad(round(c.centres[i]; digits = 3), 6), "  ",
+            lpad(round(c.predicted[i]; digits = 4), 9), "  ",
+            lpad(round(c.observed[i]; digits = 4), 9), "  ", lpad(c.counts[i], 5)
+        )
     end
     return nothing
 end
@@ -450,13 +500,19 @@ decimal-looking probability falls on is a property of the arithmetic, not of the
 decimal. The reported `predicted` is the mean predicted probability in the bin, not the
 bin centre, so a curve is unaffected by the convention except through membership.
 """
-function calibration_curve(predictions::AbstractVector{<:Real},
-                           outcomes::AbstractVector{Bool}; bins::Integer=10)
+function calibration_curve(
+        predictions::AbstractVector{<:Real},
+        outcomes::AbstractVector{Bool}; bins::Integer = 10
+    )
     length(predictions) == length(outcomes) ||
-        throw(ShapeError(:calibration_curve, "one outcome per prediction",
-                         length(predictions), length(outcomes)))
+        throw(
+        ShapeError(
+            :calibration_curve, "one outcome per prediction",
+            length(predictions), length(outcomes)
+        )
+    )
     bins >= 1 || throw(ArgumentError("bins must be at least 1, got bins = $bins"))
-    edges = collect(range(0.0, 1.0; length=bins + 1))
+    edges = collect(range(0.0, 1.0; length = bins + 1))
     centres = [(edges[i] + edges[i + 1]) / 2 for i in 1:bins]
     sum_p = zeros(Float64, bins)
     sum_y = zeros(Float64, bins)
@@ -473,7 +529,7 @@ function calibration_curve(predictions::AbstractVector{<:Real},
     observed = [counts[i] == 0 ? NaN : sum_y[i] / counts[i] for i in 1:bins]
     return CalibrationCurve(edges, centres, predicted, observed, counts)
 end
-function calibration_curve(p::Predictions, state::Symbol; bins::Integer=10)
+function calibration_curve(p::Predictions, state::Symbol; bins::Integer = 10)
     _require_outcomes(p, :calibration_curve)
     k = _state_index(p, state)
     return calibration_curve(p.probabilities[:, k], p.outcomes .== k; bins)
@@ -505,8 +561,10 @@ function calibration_error(c::CalibrationCurve)
     end
     return total / n
 end
-function calibration_error(predictions::AbstractVector{<:Real},
-                           outcomes::AbstractVector{Bool}; kwargs...)
+function calibration_error(
+        predictions::AbstractVector{<:Real},
+        outcomes::AbstractVector{Bool}; kwargs...
+    )
     return calibration_error(calibration_curve(predictions, outcomes; kwargs...))
 end
 function calibration_error(p::Predictions, state::Symbol; kwargs...)
@@ -531,8 +589,10 @@ struct ROCCurve
 end
 
 function Base.show(io::IO, c::ROCCurve)
-    return print(io, "ROCCurve with ", length(c.thresholds), " points (AUC ",
-                 round(auc(c); digits=4), ")")
+    return print(
+        io, "ROCCurve with ", length(c.thresholds), " points (AUC ",
+        round(auc(c); digits = 4), ")"
+    )
 end
 
 """
@@ -555,13 +615,17 @@ Throws `ArgumentError` unless both outcomes occur.
 """
 function roc_curve(scores::AbstractVector{<:Real}, outcomes::AbstractVector{Bool})
     length(scores) == length(outcomes) ||
-        throw(ShapeError(:roc_curve, "one outcome per score", length(scores),
-                         length(outcomes)))
+        throw(
+        ShapeError(
+            :roc_curve, "one outcome per score", length(scores),
+            length(outcomes)
+        )
+    )
     npos = count(outcomes)
     nneg = length(outcomes) - npos
     (npos == 0 || nneg == 0) &&
         throw(ArgumentError("roc_curve needs at least one positive and one negative outcome, got $npos positive of $(length(outcomes))"))
-    ord = sortperm(collect(scores); rev=true)
+    ord = sortperm(collect(scores); rev = true)
     thresholds = Float64[Inf]
     fpr = Float64[0.0]
     tpr = Float64[0.0]
@@ -629,7 +693,7 @@ function auc(scores::AbstractVector{<:Real}, outcomes::AbstractVector{Bool})
         throw(ArgumentError("auc needs at least one positive and one negative outcome, got $npos positive of $(length(outcomes))"))
     r = _tiedrank(scores)
     return (sum(r[i] for i in eachindex(r) if outcomes[i]) - npos * (npos + 1) / 2) /
-           (npos * nneg)
+        (npos * nneg)
 end
 function auc(p::Predictions, state::Symbol)
     _require_outcomes(p, :auc)
@@ -661,13 +725,15 @@ struct ConfusionMatrix
 end
 
 function Base.show(io::IO, c::ConfusionMatrix)
-    return print(io, "ConfusionMatrix over ", length(c.labels), " states (accuracy ",
-                 round(accuracy(c); digits=4), ")")
+    return print(
+        io, "ConfusionMatrix over ", length(c.labels), " states (accuracy ",
+        round(accuracy(c); digits = 4), ")"
+    )
 end
 
 function Base.show(io::IO, ::MIME"text/plain", c::ConfusionMatrix)
     show(io, c)
-    w = maximum(length ∘ string, c.labels; init=8)
+    w = maximum(length ∘ string, c.labels; init = 8)
     print(io, "\n  ", lpad("observed \\ predicted", w + 2))
     for l in c.labels
         print(io, "  ", lpad(string(l), w))
@@ -746,8 +812,10 @@ complete data, EM for incomplete data -- and rebuilding the `BayesModel` with
 
 Throws `ArgumentError` unless `0 < fraction < 1`.
 """
-function holdout(cases; by::Union{Nothing,Symbol}=nothing, fraction::Real=0.3,
-                 rng::AbstractRNG=default_rng())
+function holdout(
+        cases; by::Union{Nothing, Symbol} = nothing, fraction::Real = 0.3,
+        rng::AbstractRNG = default_rng()
+    )
     cs = Cases(cases)
     n = length(cs)
     0 < fraction < 1 ||
@@ -793,8 +861,10 @@ As for [`holdout`](@ref), this splits cases and does not refit CPTs.
 
 Throws `ArgumentError` unless `2 <= k <= length(cases)`.
 """
-function kfold(cases; k::Integer=5, by::Union{Nothing,Symbol}=nothing,
-               rng::AbstractRNG=default_rng())
+function kfold(
+        cases; k::Integer = 5, by::Union{Nothing, Symbol} = nothing,
+        rng::AbstractRNG = default_rng()
+    )
     cs = Cases(cases)
     n = length(cs)
     2 <= k <= n ||
@@ -807,7 +877,7 @@ function kfold(cases; k::Integer=5, by::Union{Nothing,Symbol}=nothing,
     else
         groups = _groups(cs, by)
         keys_shuffled = shuffle(rng, collect(keys(groups)))
-        sort!(keys_shuffled; by=key -> -length(groups[key]))
+        sort!(keys_shuffled; by = key -> -length(groups[key]))
         for key in keys_shuffled
             f = argmin(map(length, folds))
             append!(folds[f], groups[key])
@@ -820,7 +890,7 @@ end
 # Case indices grouped by the observed state of `by`; cases that do not record
 # it share the group `nothing`.
 function _groups(cs::Cases, by::Symbol)
-    groups = Dict{Union{Nothing,Symbol},Vector{Int}}()
+    groups = Dict{Union{Nothing, Symbol}, Vector{Int}}()
     for (i, c) in enumerate(cs)
         push!(get!(groups, get(c, by, nothing), Int[]), i)
     end
@@ -867,27 +937,37 @@ struct EvaluationResult
 end
 
 function Base.show(io::IO, r::EvaluationResult)
-    return print(io, "EvaluationResult for ", repr(r.target), " on ", r.n, " cases (Brier ",
-                 round(r.brier; digits=4), " vs prior ", round(r.baseline_brier; digits=4),
-                 ")")
+    return print(
+        io, "EvaluationResult for ", repr(r.target), " on ", r.n, " cases (Brier ",
+        round(r.brier; digits = 4), " vs prior ", round(r.baseline_brier; digits = 4),
+        ")"
+    )
 end
 
 function Base.show(io::IO, ::MIME"text/plain", r::EvaluationResult)
     print(io, "EvaluationResult for ", repr(r.target), " on ", r.n, " cases")
-    print(io, "\n  evidence: ",
-          isempty(r.evidence_variables) ? "(none)" : join(r.evidence_variables, ", "))
-    rows = ["Brier score (lower better)" => (r.brier, r.baseline_brier),
-            "log score (higher better)" => (r.log, r.baseline_log),
-            "spherical score (higher)" => (r.spherical, r.baseline_spherical),
-            "accuracy (MAP)" => (r.accuracy, r.baseline_accuracy),
-            "calibration error (ECE)" => (r.calibration_error,
-                                          r.baseline_calibration_error),
-            "AUC($(repr(r.state)))" => (r.auc, r.baseline_auc)]
+    print(
+        io, "\n  evidence: ",
+        isempty(r.evidence_variables) ? "(none)" : join(r.evidence_variables, ", ")
+    )
+    rows = [
+        "Brier score (lower better)" => (r.brier, r.baseline_brier),
+        "log score (higher better)" => (r.log, r.baseline_log),
+        "spherical score (higher)" => (r.spherical, r.baseline_spherical),
+        "accuracy (MAP)" => (r.accuracy, r.baseline_accuracy),
+        "calibration error (ECE)" => (
+            r.calibration_error,
+            r.baseline_calibration_error,
+        ),
+        "AUC($(repr(r.state)))" => (r.auc, r.baseline_auc),
+    ]
     w = maximum(length ∘ first, rows)
     print(io, "\n  ", rpad("metric", w), "     network       prior")
     for (name, (a, b)) in rows
-        print(io, "\n  ", rpad(name, w), "  ", lpad(round(a; digits=4), 10), "  ",
-              lpad(round(b; digits=4), 10))
+        print(
+            io, "\n  ", rpad(name, w), "  ", lpad(round(a; digits = 4), 10), "  ",
+            lpad(round(b; digits = 4), 10)
+        )
     end
     return nothing
 end
@@ -923,18 +1003,24 @@ julia> r.n, r.brier < r.baseline_brier
 (200, true)
 ```
 """
-function evaluate(fg::FactorGraph, cases, target::Symbol;
-                  evidence_vars::Union{Nothing,AbstractVector{Symbol}}=nothing,
-                  state::Union{Nothing,Symbol}=nothing,
-                  backend::InferenceBackend=VariableElimination(), bins::Integer=10,
-                  floor::Real=1e-12,
-                  base_evidence::AbstractDict{Symbol,Symbol}=Dict{Symbol,Symbol}())
-    return _evaluate(fg, cases, target, evidence_vars, state, backend, bins, floor,
-                     base_evidence, nothing)
+function evaluate(
+        fg::FactorGraph, cases, target::Symbol;
+        evidence_vars::Union{Nothing, AbstractVector{Symbol}} = nothing,
+        state::Union{Nothing, Symbol} = nothing,
+        backend::InferenceBackend = VariableElimination(), bins::Integer = 10,
+        floor::Real = 1.0e-12,
+        base_evidence::AbstractDict{Symbol, Symbol} = Dict{Symbol, Symbol}()
+    )
+    return _evaluate(
+        fg, cases, target, evidence_vars, state, backend, bins, floor,
+        base_evidence, nothing
+    )
 end
 
-function _evaluate(fg::FactorGraph, cases, target::Symbol, evidence_vars, state, backend,
-                   bins, floor, base_evidence, budget)
+function _evaluate(
+        fg::FactorGraph, cases, target::Symbol, evidence_vars, state, backend,
+        bins, floor, base_evidence, budget
+    )
     cs = Cases(cases)
     p = _predict(fg, cs, target, evidence_vars, backend, base_evidence, budget)
     b = _predict(fg, cs, target, Symbol[], backend, base_evidence, budget)
@@ -942,25 +1028,31 @@ function _evaluate(fg::FactorGraph, cases, target::Symbol, evidence_vars, state,
     st = state === nothing ? last(p.axis.labels) : state
     k = _state_index(p, st)
     both = 0 < count(==(k), p.outcomes) < length(p)
-    return EvaluationResult(target, st, length(p), p.evidence_variables, p,
-                            brier_score(p), log_score(p; floor), spherical_score(p),
-                            accuracy(p), confusion_matrix(p),
-                            calibration_curve(p, st; bins), calibration_error(p, st; bins),
-                            both ? auc(p, st) : NaN, b, brier_score(b),
-                            log_score(b; floor), spherical_score(b), accuracy(b),
-                            calibration_error(b, st; bins), both ? auc(b, st) : NaN)
+    return EvaluationResult(
+        target, st, length(p), p.evidence_variables, p,
+        brier_score(p), log_score(p; floor), spherical_score(p),
+        accuracy(p), confusion_matrix(p),
+        calibration_curve(p, st; bins), calibration_error(p, st; bins),
+        both ? auc(p, st) : NaN, b, brier_score(b),
+        log_score(b; floor), spherical_score(b), accuracy(b),
+        calibration_error(b, st; bins), both ? auc(b, st) : NaN
+    )
 end
 
-function evaluate(m::BayesModel, cases, target::Symbol;
-                  evidence_vars::Union{Nothing,AbstractVector{Symbol}}=nothing,
-                  state::Union{Nothing,Symbol}=nothing,
-                  backend::InferenceBackend=VariableElimination(), bins::Integer=10,
-                  floor::Real=1e-12, atol::Real=BayesianNetworks.DEFAULT_ATOL)
-    fg = compile(m; atol=atol)
+function evaluate(
+        m::BayesModel, cases, target::Symbol;
+        evidence_vars::Union{Nothing, AbstractVector{Symbol}} = nothing,
+        state::Union{Nothing, Symbol} = nothing,
+        backend::InferenceBackend = VariableElimination(), bins::Integer = 10,
+        floor::Real = 1.0e-12, atol::Real = BayesianNetworks.DEFAULT_ATOL
+    )
+    fg = compile(m; atol = atol)
     cs = Cases(cases)
     _check_case_labels(m, cs, target, evidence_vars)
     state === nothing || _check_state(m, target, state)
-    return _evaluate(fg, cs, target, evidence_vars, state, backend, bins, floor,
-                     Dict{Symbol,Symbol}(BayesianNetworks.evidence(m)),
-                     _tolerance_budget(fg, atol))
+    return _evaluate(
+        fg, cs, target, evidence_vars, state, backend, bins, floor,
+        Dict{Symbol, Symbol}(BayesianNetworks.evidence(m)),
+        _tolerance_budget(fg, atol)
+    )
 end

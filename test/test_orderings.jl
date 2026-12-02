@@ -1,8 +1,10 @@
 struct TestVertexPermutation{T} <: EliminationStrategy
     indices::T
 end
-function BayesianNetworkInference._permutation(::Graphs.SimpleGraph, ::Vector{Int},
-                                               order::TestVertexPermutation)
+function BayesianNetworkInference._permutation(
+        ::Graphs.SimpleGraph, ::Vector{Int},
+        order::TestVertexPermutation
+    )
     return order.indices
 end
 
@@ -27,7 +29,7 @@ end
         a = FiniteAxis(:A, [:x, :y])
         a2 = FiniteAxis(:A, [:u, :v])
         @test_throws ShapeError FactorGraph([Factor(a, [1.0, 2.0]), Factor(a2, [1.0, 2.0])])
-        @test_throws ShapeError FactorGraph([Factor(a, [1.0, 2.0])]; provenance=[1, 2])
+        @test_throws ShapeError FactorGraph([Factor(a, [1.0, 2.0])]; provenance = [1, 2])
         mixed = FactorGraph([Factor(a, [1, 2]), Factor(a, [0.5, 0.5])])
         @test mixed isa FactorGraph{Float64}
         empty = FactorGraph(Factor{Float64}[])
@@ -42,37 +44,43 @@ end
             o = elimination_order(fg, s)
             @test sort(o) == sort(allvars)
             for keep in ([:dysp], [:asia, :xray], [:lung, :bronc, :smoke])
-                ok = elimination_order(fg, s; keep=keep)
+                ok = elimination_order(fg, s; keep = keep)
                 @test sort(ok) == sort(setdiff(allvars, keep))
                 @test isempty(intersect(ok, keep))
             end
         end
         @test elimination_order(fg) == elimination_order(fg, MinFill())
         @test elimination_order(FactorGraph(Factor{Float64}[]), MinFill()) == Symbol[]
-        @test_throws ScopeError elimination_order(fg, MinFill(); keep=[:nope])
-        @test_throws ScopeError elimination_order(fg, MinFill(); keep=[:dysp, :dysp])
+        @test_throws ScopeError elimination_order(fg, MinFill(); keep = [:nope])
+        @test_throws ScopeError elimination_order(fg, MinFill(); keep = [:dysp, :dysp])
     end
 
     @testset "CompositeRotations puts kept vertices last" begin
         g, vars, index = interaction_graph(fg)
         for s in strategies, keep in ([:dysp], [:asia, :xray], [:lung, :bronc, :smoke])
-            alg = CliqueTrees.CompositeRotations([index[v] for v in keep],
-                                                 BayesianNetworkInference._algorithm(s))
-            o, _ = CliqueTrees.permutation(g; alg=alg)
+            alg = CliqueTrees.CompositeRotations(
+                [index[v] for v in keep],
+                BayesianNetworkInference._algorithm(s)
+            )
+            o, _ = CliqueTrees.permutation(g; alg = alg)
             @test Set(vars[o[(end - length(keep) + 1):end]]) == Set(keep)
         end
     end
 
     @testset "UserOrder" begin
         o = [:asia, :tub, :smoke, :lung, :bronc, :either, :xray]
-        @test elimination_order(fg, UserOrder(o); keep=[:dysp]) == o
+        @test elimination_order(fg, UserOrder(o); keep = [:dysp]) == o
         @test elimination_order(fg, UserOrder(vcat(o, :dysp))) == vcat(o, :dysp)
         @test_throws ScopeError UserOrder([:asia, :asia])
         @test_throws ScopeError elimination_order(fg, UserOrder(o))              # omits dysp
-        @test_throws ScopeError elimination_order(fg, UserOrder(vcat(o, :dysp));
-                                                  keep=[:dysp])
-        @test_throws ScopeError elimination_order(fg, UserOrder(vcat(o, :zzz));
-                                                  keep=[:dysp])
+        @test_throws ScopeError elimination_order(
+            fg, UserOrder(vcat(o, :dysp));
+            keep = [:dysp]
+        )
+        @test_throws ScopeError elimination_order(
+            fg, UserOrder(vcat(o, :zzz));
+            keep = [:dysp]
+        )
         mutated = UserOrder(vcat(o, :dysp))
         push!(mutated.vars, first(mutated.vars))
         @test_throws ScopeError elimination_order(fg, mutated)
@@ -81,23 +89,33 @@ end
 
     @testset "strategy permutations are checked before variable lookup" begin
         n = length(variables(fg))
-        for invalid in ([1:(n - 1);], fill(1, n), [0; 2:n],
-                        [1:(n - 1); n + 1], fill(true, n), Float64.(1:n))
+        for invalid in (
+                [1:(n - 1);], fill(1, n), [0; 2:n],
+                [1:(n - 1); n + 1], fill(true, n), Float64.(1:n),
+            )
             @test_throws ScopeError elimination_order(fg, TestVertexPermutation(invalid))
         end
         order = reverse(collect(1:n))
         @test elimination_order(fg, TestVertexPermutation(order)) == reverse(variables(fg))
-        @test elimination_order(fg, TestVertexPermutation(order); keep=[:dysp]) ==
-              filter(!=(:dysp), reverse(variables(fg)))
+        @test elimination_order(fg, TestVertexPermutation(order); keep = [:dysp]) ==
+            filter(!=(:dysp), reverse(variables(fg)))
     end
 
     @testset "treewidth" begin
         # chain of five binary variables
         ax(v) = FiniteAxis(v, [:a, :b])
-        chain = FactorGraph([Factor(ax(:V1), [0.5, 0.5]);
-                             [Factor([ax(Symbol("V", i - 1)), ax(Symbol("V", i))],
-                                     fill(0.5, 2, 2))
-                              for i in 2:5]])
+        chain = FactorGraph(
+            [
+                Factor(ax(:V1), [0.5, 0.5]);
+                [
+                    Factor(
+                        [ax(Symbol("V", i - 1)), ax(Symbol("V", i))],
+                        fill(0.5, 2, 2)
+                    )
+                        for i in 2:5
+                ]
+            ]
+        )
         for s in strategies
             @test treewidth(chain, s) == 1
         end
@@ -121,13 +139,17 @@ end
         @test treewidth(fg, MinFill()) == 2
         @test treewidth(FactorGraph(Factor{Float64}[])) == -1
         # isolated variables and several components (BT alone fails on these)
-        iso = FactorGraph([Factor(ax(:I1), [0.5, 0.5]), Factor(ax(:I2), [0.5, 0.5]),
-                           Factor([ax(:V1), ax(:V2)], fill(0.5, 2, 2)),
-                           Factor([ax(:V2), ax(:V3)], fill(0.5, 2, 2)),
-                           Factor([ax(:W1), ax(:W2)], fill(0.5, 2, 2))])
+        iso = FactorGraph(
+            [
+                Factor(ax(:I1), [0.5, 0.5]), Factor(ax(:I2), [0.5, 0.5]),
+                Factor([ax(:V1), ax(:V2)], fill(0.5, 2, 2)),
+                Factor([ax(:V2), ax(:V3)], fill(0.5, 2, 2)),
+                Factor([ax(:W1), ax(:W2)], fill(0.5, 2, 2)),
+            ]
+        )
         for s in strategies
             @test treewidth(iso, s) == 1
-            o = elimination_order(iso, s; keep=[:V2, :I1])
+            o = elimination_order(iso, s; keep = [:V2, :I1])
             @test sort(o) == [:I2, :V1, :V3, :W1, :W2]
         end
         @test treewidth(FactorGraph([Factor(ax(:I1), [0.5, 0.5])]), ExactTreewidth()) == 0

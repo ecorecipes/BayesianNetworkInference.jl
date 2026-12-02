@@ -44,9 +44,11 @@ julia> round(entropy(reference_habitat_model(), :Occupancy); digits=4)
 0.9984
 ```
 """
-function entropy(fg::FactorGraph, x::AbstractVector{Symbol};
-                 evidence::AbstractDict{Symbol,Symbol}=Dict{Symbol,Symbol}(),
-                 backend::InferenceBackend=VariableElimination(), base::Real=2)
+function entropy(
+        fg::FactorGraph, x::AbstractVector{Symbol};
+        evidence::AbstractDict{Symbol, Symbol} = Dict{Symbol, Symbol}(),
+        backend::InferenceBackend = VariableElimination(), base::Real = 2
+    )
     base > 1 || throw(ArgumentError("base must be greater than one, got base = $base"))
     f, _ = infer(fg, x; evidence, backend)
     return _entropy(f.table, base)
@@ -54,14 +56,16 @@ end
 function entropy(fg::FactorGraph, x::Symbol; kwargs...)
     return entropy(fg, [x]; kwargs...)
 end
-function entropy(m::BayesModel, x::AbstractVector{Symbol}; evidence=Dict{Symbol,Symbol}(),
-                 backend::InferenceBackend=VariableElimination(),
-                 atol::Real=BayesianNetworks.DEFAULT_ATOL, kwargs...)
-    fg = compile(m; atol=atol)
+function entropy(
+        m::BayesModel, x::AbstractVector{Symbol}; evidence = Dict{Symbol, Symbol}(),
+        backend::InferenceBackend = VariableElimination(),
+        atol::Real = BayesianNetworks.DEFAULT_ATOL, kwargs...
+    )
+    fg = compile(m; atol = atol)
     ev = _model_evidence(m, evidence)
     _check_labels(m, x, ev)
     return _under_tolerance(fg, ev, _tolerance_budget(fg, atol), backend) do
-        return entropy(fg, x; evidence=ev, backend, kwargs...)
+        return entropy(fg, x; evidence = ev, backend, kwargs...)
     end
 end
 entropy(m::BayesModel, x::Symbol; kwargs...) = entropy(m, [x]; kwargs...)
@@ -89,13 +93,19 @@ or if either is unknown to a factor graph; on the model method an unknown variab
 `BayesianNetworks.UnknownVariableError` and an unknown evidence state
 `BayesianNetworks.UnknownStateError`, as for [`infer`](@ref).
 """
-function mutual_information(fg::FactorGraph, x::Symbol, y::Symbol;
-                            evidence::AbstractDict{Symbol,Symbol}=Dict{Symbol,Symbol}(),
-                            backend::InferenceBackend=VariableElimination(), base::Real=2)
+function mutual_information(
+        fg::FactorGraph, x::Symbol, y::Symbol;
+        evidence::AbstractDict{Symbol, Symbol} = Dict{Symbol, Symbol}(),
+        backend::InferenceBackend = VariableElimination(), base::Real = 2
+    )
     base > 1 || throw(ArgumentError("base must be greater than one, got base = $base"))
     x == y &&
-        throw(ScopeError(:mutual_information,
-                         "mutual information needs two distinct variables", [x]))
+        throw(
+        ScopeError(
+            :mutual_information,
+            "mutual information needs two distinct variables", [x]
+        )
+    )
     joint, _ = infer(fg, [x, y]; evidence, backend)
     px = marginalize(joint, y).table
     py = marginalize(joint, x).table
@@ -109,15 +119,17 @@ function mutual_information(fg::FactorGraph, x::Symbol, y::Symbol;
     end
     return max(total / log(base), 0.0)
 end
-function mutual_information(m::BayesModel, x::Symbol, y::Symbol;
-                            evidence=Dict{Symbol,Symbol}(),
-                            backend::InferenceBackend=VariableElimination(),
-                            atol::Real=BayesianNetworks.DEFAULT_ATOL, kwargs...)
-    fg = compile(m; atol=atol)
+function mutual_information(
+        m::BayesModel, x::Symbol, y::Symbol;
+        evidence = Dict{Symbol, Symbol}(),
+        backend::InferenceBackend = VariableElimination(),
+        atol::Real = BayesianNetworks.DEFAULT_ATOL, kwargs...
+    )
+    fg = compile(m; atol = atol)
     ev = _model_evidence(m, evidence)
     _check_labels(m, (x, y), ev)
     return _under_tolerance(fg, ev, _tolerance_budget(fg, atol), backend) do
-        return mutual_information(fg, x, y; evidence=ev, backend, kwargs...)
+        return mutual_information(fg, x, y; evidence = ev, backend, kwargs...)
     end
 end
 
@@ -155,34 +167,44 @@ julia> first(s).variable
 :HabitatQuality
 ```
 """
-function sensitivity(fg::FactorGraph, target::Symbol;
-                     evidence::AbstractDict{Symbol,Symbol}=Dict{Symbol,Symbol}(),
-                     variables::Union{Nothing,AbstractVector{Symbol}}=nothing,
-                     backend::InferenceBackend=VariableElimination(), base::Real=2)
+function sensitivity(
+        fg::FactorGraph, target::Symbol;
+        evidence::AbstractDict{Symbol, Symbol} = Dict{Symbol, Symbol}(),
+        variables::Union{Nothing, AbstractVector{Symbol}} = nothing,
+        backend::InferenceBackend = VariableElimination(), base::Real = 2
+    )
     haskey(fg.axes, target) ||
-        throw(ScopeError(:sensitivity, "the target is not a variable of the factor graph",
-                         [target]))
+        throw(
+        ScopeError(
+            :sensitivity, "the target is not a variable of the factor graph",
+            [target]
+        )
+    )
     candidates = variables === nothing ? _variables(fg.factors) :
-                 collect(Symbol, variables)
+        collect(Symbol, variables)
     candidates = Symbol[v for v in candidates if v != target && !haskey(evidence, v)]
     h = entropy(fg, target; evidence, backend, base)
     rows = map(candidates) do v
         mi = mutual_information(fg, target, v; evidence, backend, base)
-        return (variable=v, mutual_information=mi,
-                entropy_reduction=h > 0 ? mi / h : 0.0)
+        return (
+            variable = v, mutual_information = mi,
+            entropy_reduction = h > 0 ? mi / h : 0.0,
+        )
     end
-    return sort!(collect(rows); by=r -> (-r.mutual_information, r.variable))
+    return sort!(collect(rows); by = r -> (-r.mutual_information, r.variable))
 end
-function sensitivity(m::BayesModel, target::Symbol; evidence=Dict{Symbol,Symbol}(),
-                     variables::Union{Nothing,AbstractVector{Symbol}}=nothing,
-                     backend::InferenceBackend=VariableElimination(),
-                     atol::Real=BayesianNetworks.DEFAULT_ATOL, kwargs...)
-    fg = compile(m; atol=atol)
+function sensitivity(
+        m::BayesModel, target::Symbol; evidence = Dict{Symbol, Symbol}(),
+        variables::Union{Nothing, AbstractVector{Symbol}} = nothing,
+        backend::InferenceBackend = VariableElimination(),
+        atol::Real = BayesianNetworks.DEFAULT_ATOL, kwargs...
+    )
+    fg = compile(m; atol = atol)
     ev = _model_evidence(m, evidence)
     _check_labels(m, variables === nothing ? [target] : vcat(target, variables), ev)
     # Every entropy and mutual information below conditions on the same evidence.
     return _under_tolerance(fg, ev, _tolerance_budget(fg, atol), backend) do
-        return sensitivity(fg, target; evidence=ev, variables, backend, kwargs...)
+        return sensitivity(fg, target; evidence = ev, variables, backend, kwargs...)
     end
 end
 
@@ -217,24 +239,32 @@ rule for tolerated entries of the model-level [`infer`](@ref), and raises
 This is a sensitivity to findings, not to parameters: it does not perturb any
 CPT.
 """
-function tornado(fg::FactorGraph, target::Symbol, state::Symbol;
-                 evidence::AbstractDict{Symbol,Symbol}=Dict{Symbol,Symbol}(),
-                 variables::Union{Nothing,AbstractVector{Symbol}}=nothing,
-                 backend::InferenceBackend=VariableElimination())
+function tornado(
+        fg::FactorGraph, target::Symbol, state::Symbol;
+        evidence::AbstractDict{Symbol, Symbol} = Dict{Symbol, Symbol}(),
+        variables::Union{Nothing, AbstractVector{Symbol}} = nothing,
+        backend::InferenceBackend = VariableElimination()
+    )
     return _tornado(fg, target, state, evidence, variables, backend, nothing)
 end
 
 # `budget` is the model's tolerance budget (`_tolerance_budget`): the base query and every
 # finding, whose mass can be far smaller, are asked for under the rule for tolerated
 # entries; `nothing` on a factor graph, which has no tolerance.
-function _tornado(fg::FactorGraph, target::Symbol, state::Symbol, evidence, variables,
-                  backend::InferenceBackend, budget)
+function _tornado(
+        fg::FactorGraph, target::Symbol, state::Symbol, evidence, variables,
+        backend::InferenceBackend, budget
+    )
     haskey(fg.axes, target) ||
-        throw(ScopeError(:tornado, "the target is not a variable of the factor graph",
-                         [target]))
+        throw(
+        ScopeError(
+            :tornado, "the target is not a variable of the factor graph",
+            [target]
+        )
+    )
     k = label_index(fg.axes[target], state)
     candidates = variables === nothing ? _variables(fg.factors) :
-                 collect(Symbol, variables)
+        collect(Symbol, variables)
     candidates = Symbol[v for v in candidates if v != target && !haskey(evidence, v)]
     # Impossible base evidence makes every finding impossible, and skipping them all would
     # answer, with an empty table, a question that has no answer. Query it once, so that
@@ -242,16 +272,18 @@ function _tornado(fg::FactorGraph, target::Symbol, state::Symbol, evidence, vari
     _under_tolerance(fg, evidence, budget, backend) do
         return infer(fg, [target]; evidence, backend)
     end
-    rows = NamedTuple{(:variable, :low, :high, :range, :low_state, :high_state),
-                      Tuple{Symbol,Float64,Float64,Float64,Symbol,Symbol}}[]
+    rows = NamedTuple{
+        (:variable, :low, :high, :range, :low_state, :high_state),
+        Tuple{Symbol, Float64, Float64, Float64, Symbol, Symbol},
+    }[]
     for v in candidates
         best = nothing
         worst = nothing
         for label in fg.axes[v].labels
-            ev = merge(Dict{Symbol,Symbol}(evidence), Dict(v => label))
+            ev = merge(Dict{Symbol, Symbol}(evidence), Dict(v => label))
             p = try
                 _under_tolerance(fg, ev, budget, backend) do
-                    return first(infer(fg, [target]; evidence=ev, backend)).table[k]
+                    return first(infer(fg, [target]; evidence = ev, backend)).table[k]
                 end
             catch e
                 e isa ImpossibleEvidenceError && continue   # impossible finding
@@ -260,19 +292,25 @@ function _tornado(fg::FactorGraph, target::Symbol, state::Symbol, evidence, vari
             (worst === nothing || p < worst[1]) && (worst = (p, label))
             (best === nothing || p > best[1]) && (best = (p, label))
         end
-        best === nothing && continue
-        push!(rows,
-              (variable=v, low=worst[1], high=best[1], range=best[1] - worst[1],
-               low_state=worst[2], high_state=best[2]))
+        (best === nothing || worst === nothing) && continue
+        push!(
+            rows,
+            (
+                variable = v, low = worst[1], high = best[1], range = best[1] - worst[1],
+                low_state = worst[2], high_state = best[2],
+            )
+        )
     end
-    return sort!(rows; by=r -> (-r.range, r.variable))
+    return sort!(rows; by = r -> (-r.range, r.variable))
 end
-function tornado(m::BayesModel, target::Symbol, state::Symbol;
-                 evidence=Dict{Symbol,Symbol}(),
-                 variables::Union{Nothing,AbstractVector{Symbol}}=nothing,
-                 backend::InferenceBackend=VariableElimination(),
-                 atol::Real=BayesianNetworks.DEFAULT_ATOL)
-    fg = compile(m; atol=atol)
+function tornado(
+        m::BayesModel, target::Symbol, state::Symbol;
+        evidence = Dict{Symbol, Symbol}(),
+        variables::Union{Nothing, AbstractVector{Symbol}} = nothing,
+        backend::InferenceBackend = VariableElimination(),
+        atol::Real = BayesianNetworks.DEFAULT_ATOL
+    )
+    fg = compile(m; atol = atol)
     ev = _model_evidence(m, evidence)
     _check_labels(m, variables === nothing ? Symbol[] : variables, ev)
     _check_state(m, target, state)

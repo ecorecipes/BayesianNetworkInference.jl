@@ -43,7 +43,7 @@ struct _LogDomain <: _Arithmetic end
 # operands, and only when those could multiply below `floatmin` are its entries examined.
 # Exact element types and `BigFloat` are not checked: exact types cannot underflow, and
 # `BigFloat`'s exponent range makes the question moot.
-_untrusted() = throw(_UnresolvedMass(Dict{Symbol,Symbol}()))
+_untrusted() = throw(_UnresolvedMass(Dict{Symbol, Symbol}()))
 
 # An integer or rational product, sum or quotient overflowed its element type (the
 # `FactorDomainError` that factors.jl's checked arithmetic returns). A posterior run
@@ -56,7 +56,7 @@ _overflowed(::_Trusted, ::FactorDomainError) = _untrusted()
 
 # The smallest binary exponent among the nonzero finite entries of `table`; `typemax(Int)`
 # when there is none, so that no product with it can fall below `floatmin`.
-function _min_exponent(table::AbstractArray{T}) where {T<:Base.IEEEFloat}
+function _min_exponent(table::AbstractArray{T}) where {T <: Base.IEEEFloat}
     e = typemax(Int)
     @inbounds for x in table
         (iszero(x) || !isfinite(x)) && continue
@@ -69,7 +69,7 @@ end
 # `floatmin(T)`, or are below it already: `|a| >= 2^ea` and `|b| >= 2^eb`, so
 # `|a * b| >= 2^(ea + eb)`, and rounding never takes a product below a power of two that it
 # exceeds.
-function _may_underflow(::Type{T}, ea::Int, eb::Int) where {T<:Base.IEEEFloat}
+function _may_underflow(::Type{T}, ea::Int, eb::Int) where {T <: Base.IEEEFloat}
     (ea == typemax(Int) || eb == typemax(Int)) && return false
     emin = exponent(floatmin(T))
     return ea < emin || eb < emin || ea + eb < emin
@@ -77,23 +77,27 @@ end
 
 # Whether the product `z = x * y` of two nonzero operands, or one of the operands, has
 # magnitude below `floatmin(T)`. A NaN or infinite value is not below it.
-@inline function _lost(x::T, y::T, z) where {T<:Base.IEEEFloat}
+@inline function _lost(x::T, y::T, z) where {T <: Base.IEEEFloat}
     return !iszero(x) & !iszero(y) &
-           ((abs(z) < floatmin(T)) | (abs(x) < floatmin(T)) | (abs(y) < floatmin(T)))
+        ((abs(z) < floatmin(T)) | (abs(x) < floatmin(T)) | (abs(y) < floatmin(T)))
 end
 
 # Whether some entry of `p = a .* b` (arrays that broadcast together) is `_lost`. Belief
 # propagation's factor messages use it (belief_propagation.jl).
-function _product_underflowed(a::AbstractArray{T}, b::AbstractArray{T},
-                              p::AbstractArray{T}) where {T<:Base.IEEEFloat}
+function _product_underflowed(
+        a::AbstractArray{T}, b::AbstractArray{T},
+        p::AbstractArray{T}
+    ) where {T <: Base.IEEEFloat}
     return any(Broadcast.instantiate(Broadcast.broadcasted(_lost, a, b, p)))
 end
 _product_underflowed(a::AbstractArray, b::AbstractArray, p::AbstractArray) = false
 
 _check_product(::_Linear{false}, a::Factor, b::Factor, p::Factor) = nothing
 _check_product(::_Trusted, a::Factor, b::Factor, p::Factor) = nothing
-function _check_product(::_Trusted, a::Factor{T}, b::Factor{T},
-                        p::Factor{T}) where {T<:Base.IEEEFloat}
+function _check_product(
+        ::_Trusted, a::Factor{T}, b::Factor{T},
+        p::Factor{T}
+    ) where {T <: Base.IEEEFloat}
     _may_underflow(T, _min_exponent(a.table), _min_exponent(b.table)) || return nothing
     # Each operand as a code laid out as `p` is (`multiply` gives both the same
     # first-occurrence scope): 0 for zero, 1 for a normal entry, 2 for one below `floatmin`.
@@ -102,8 +106,10 @@ function _check_product(::_Trusted, a::Factor{T}, b::Factor{T},
     code(x) = iszero(x) ? 0 : abs(x) < floatmin(T) ? 2 : 1
     codes(f) = _factor(f.vars, f.axes, map(code, f.table))
     both = multiply(codes(a), codes(b)).table
-    any(i -> (both[i] >= 2) | ((both[i] == 1) & (abs(p.table[i]) < floatmin(T))),
-        eachindex(both)) && _untrusted()
+    any(
+        i -> (both[i] >= 2) | ((both[i] == 1) & (abs(p.table[i]) < floatmin(T))),
+        eachindex(both)
+    ) && _untrusted()
     return nothing
 end
 
@@ -139,8 +145,12 @@ function _as_log_factor(factor::Factor)
         else
             logarithm = Float64(log(value))
             isfinite(logarithm) ||
-                throw(FactorDomainError(:log_domain, copy(factor.vars), Tuple(index),
-                                        value))
+                throw(
+                FactorDomainError(
+                    :log_domain, copy(factor.vars), Tuple(index),
+                    value
+                )
+            )
             table[index] = logarithm
         end
     end
@@ -152,7 +162,7 @@ function _log_multiply(left::_LogFactor, right::_LogFactor)
     shape = Tuple(length(axis) for axis in axes)
     table = Array{Float64}(undef, shape)
     table .= _broadcastable(left.factor, vars, shape) .+
-             _broadcastable(right.factor, vars, shape)
+        _broadcastable(right.factor, vars, shape)
     return _center_log(_factor(vars, axes, table), left.log_scale + right.log_scale)
 end
 
@@ -165,21 +175,29 @@ function _log_sum_out(source::_LogFactor, variable::Symbol)
     for index in CartesianIndices(table)
         coordinates = Tuple(index)
         function full(state)
-            return ntuple(i -> i == position ? state : coordinates[i < position ? i : i - 1],
-                          ndims(factor))
+            return ntuple(
+                i -> i == position ? state : coordinates[i < position ? i : i - 1],
+                ndims(factor)
+            )
         end
-        peak = maximum(factor.table[full(state)...]
-                       for state in 1:size(factor.table, position))
+        peak = maximum(
+            factor.table[full(state)...]
+                for state in 1:size(factor.table, position)
+        )
         if peak == -Inf
             table[index] = -Inf
         else
-            total = sum(exp(factor.table[full(state)...] - peak)
-                        for state in 1:size(factor.table, position))
+            total = sum(
+                exp(factor.table[full(state)...] - peak)
+                    for state in 1:size(factor.table, position)
+            )
             table[index] = peak + log(total)
         end
     end
-    return _center_log(_factor(factor.vars[keep], factor.axes[keep], table),
-                       source.log_scale)
+    return _center_log(
+        _factor(factor.vars[keep], factor.axes[keep], table),
+        source.log_scale
+    )
 end
 
 # The log of a log-domain factor's total mass: `-Inf` for exactly zero support.
@@ -211,8 +229,8 @@ function _conditioned(::_LogDomain, f::Factor, evidence)
     return _center_log(condition(logged.factor, evidence), logged.log_scale)
 end
 
-_unit(::_Linear, ::Type{T}=Float64) where {T} = unit_factor(T)
-function _unit(::_LogDomain, ::Type=Float64)
+_unit(::_Linear, ::Type{T} = Float64) where {T <: Real} = unit_factor(T)
+function _unit(::_LogDomain, ::Type = Float64)
     return _LogFactor(_factor(Symbol[], FiniteAxis[], fill(0.0)), 0.0)
 end
 
@@ -220,14 +238,14 @@ end
 # sorted in place (stably), so both arithmetics associate the product in the same order. An
 # empty list (a clique to which no factor is assigned) is the unit of the list's element
 # type, which is the graph's.
-function _product!(A::_Linear, fs::Vector{F}) where {F<:Factor}
+function _product!(A::_Linear, fs::Vector{F}) where {F <: Factor}
     isempty(fs) && return _unit(A, _table_type(F))
-    sort!(fs; by=ndims)
+    sort!(fs; by = ndims)
     return reduce((a, b) -> _multiply(A, a, b), fs)
 end
 function _product!(A::_LogDomain, fs::Vector{_LogFactor})
     isempty(fs) && return _unit(A)
-    sort!(fs; by=f -> ndims(f.factor))
+    sort!(fs; by = f -> ndims(f.factor))
     return reduce(_log_multiply, fs)
 end
 
@@ -307,25 +325,27 @@ function _conditioned(::_Support, f::Factor, evidence)
     return _factor(g.vars, g.axes, map(_support_code, g.table))
 end
 
-_unit(::_Support, ::Type=Float64) = _factor(Symbol[], FiniteAxis[], fill(0x01))
+_unit(::_Support, ::Type = Float64) = _factor(Symbol[], FiniteAxis[], fill(0x01))
 
 function _multiply(::_Support, a::Factor{UInt8}, b::Factor{UInt8})
     vars, axes = _union_axes(a, b, :multiply)
     shape = Tuple(length(axis) for axis in axes)
     table = Array{UInt8}(undef, shape)
-    table .= _support_product.(_broadcastable(a, vars, shape),
-                               _broadcastable(b, vars, shape))
+    table .= _support_product.(
+        _broadcastable(a, vars, shape),
+        _broadcastable(b, vars, shape)
+    )
     return _factor(vars, axes, table)
 end
 
 function _product!(A::_Support, fs::Vector{Factor{UInt8}})
     isempty(fs) && return _unit(A)
-    sort!(fs; by=ndims)
+    sort!(fs; by = ndims)
     return reduce((a, b) -> _multiply(A, a, b), fs)
 end
 
 # `reduce(|, ...; dims)` would start from a Boolean array, so the union starts from 0x00.
-_union_out(t; dims) = reduce((x, y) -> x | y, t; dims=dims, init=0x00)
+_union_out(t; dims) = reduce((x, y) -> x | y, t; dims = dims, init = 0x00)
 function _sum_out(::_Support, f::Factor{UInt8}, v::Symbol)
     return _reduce_out(_union_out, :marginalize, f, [v])
 end
@@ -337,7 +357,7 @@ _reorder(::_Support, f::Factor{UInt8}, query) = reorder(f, query)
 # Every variable's posterior: the point mass at the observed label for an observed variable,
 # otherwise `marginal(v)`. Shared by the all-marginals methods of every exact backend.
 function _collect_marginals(marginal, fg::FactorGraph, evidence, ::Type{R}) where {R}
-    out = Dict{Symbol,Factor{R}}()
+    out = Dict{Symbol, Factor{R}}()
     for (v, ax) in fg.axes
         out[v] = haskey(evidence, v) ? _point_mass(R, ax, evidence[v]) : marginal(v)
     end
@@ -378,7 +398,7 @@ _factor_type(::_Dyadic, ::Type) = _DyadicFactor
 # Float64 exactly; a BigFloat is its own dyadic value, at its full precision; an integer or
 # a rational is itself, never a binary64 rounding of it.
 _exact_entry(x::Float64) = (BayesianNetworks._dyadic(x)..., big(1))
-_exact_entry(x::Union{Float16,Float32}) = _exact_entry(Float64(x))
+_exact_entry(x::Union{Float16, Float32}) = _exact_entry(Float64(x))
 function _exact_entry(x::BigFloat)
     n, p, s = Base.decompose(x)
     return BigInt(n) * s, Int(p), big(1)
@@ -393,7 +413,7 @@ end
 # Whether an entry has an exact value here: a finite IEEE float, BigFloat or rational, or an
 # integer. Another `Real` (or a non-finite value of a graph built with `check = false`) has
 # none.
-_has_exact_value(x::Union{Base.IEEEFloat,BigFloat,Rational}) = isfinite(x)
+_has_exact_value(x::Union{Base.IEEEFloat, BigFloat, Rational}) = isfinite(x)
 _has_exact_value(::Integer) = true
 _has_exact_value(::Real) = false
 
@@ -411,10 +431,18 @@ function _check_exact_entries(f::Factor, evidence)
     i = findfirst(x -> !_has_exact_value(x) || (x < 0 && !model), t)
     i === nothing && return nothing
     _has_exact_value(t[i]) ||
-        throw(FactorDomainError(:exact, copy(f.vars),
-                                Tuple(CartesianIndices(size(f.table))[i]), t[i]))
-    return throw(IndeterminatePosteriorError(Dict{Symbol,Symbol}(evidence),
-                                             "the binary64 run was untrusted, and a tolerated negative entry ($(t[i])) leaves the sign of so small a posterior to the rounding"))
+        throw(
+        FactorDomainError(
+            :exact, copy(f.vars),
+            Tuple(CartesianIndices(size(f.table))[i]), t[i]
+        )
+    )
+    return throw(
+        IndeterminatePosteriorError(
+            Dict{Symbol, Symbol}(evidence),
+            "the binary64 run was untrusted, and a tolerated negative entry ($(t[i])) leaves the sign of so small a posterior to the rounding"
+        )
+    )
 end
 
 # The exact value of a checked factor: integers over the smallest power of two among its
@@ -425,11 +453,13 @@ end
 # power as well.
 function _as_dyadic(f::Factor)
     entries = map(_exact_entry, vec(f.table))
-    exponent = minimum(((n, p, _),) -> iszero(n) ? typemax(Int) : p, entries;
-                       init=typemax(Int))
+    exponent = minimum(
+        ((n, p, _),) -> iszero(n) ? typemax(Int) : p, entries;
+        init = typemax(Int)
+    )
     exponent == typemax(Int) &&
         return _DyadicFactor(_factor(f.vars, f.axes, zeros(BigInt, size(f.table))), 0)
-    denominator = foldl((l, (n, _, d)) -> iszero(n) ? l : lcm(l, d), entries; init=big(1))
+    denominator = foldl((l, (n, _, d)) -> iszero(n) ? l : lcm(l, d), entries; init = big(1))
     table = Array{BigInt}(undef, size(f.table))
     for (i, (n, p, d)) in enumerate(entries)
         table[i] = iszero(n) ? big(0) : (n * div(denominator, d)) << (p - exponent)
@@ -449,19 +479,21 @@ function _conditioned(::_Dyadic, f::Factor, evidence)
     return _as_dyadic(condition(f, evidence))
 end
 
-function _unit(::_Dyadic, ::Type=Float64)
+function _unit(::_Dyadic, ::Type = Float64)
     return _DyadicFactor(_factor(Symbol[], FiniteAxis[], fill(big(1))), 0)
 end
 
 function _product!(A::_Dyadic, fs::Vector{_DyadicFactor})
     isempty(fs) && return _unit(A)
-    sort!(fs; by=f -> ndims(f.factor))
+    sort!(fs; by = f -> ndims(f.factor))
     return reduce((a, b) -> _multiply(A, a, b), fs)
 end
 
 function _multiply(::_Dyadic, a::_DyadicFactor, b::_DyadicFactor)
-    return _DyadicFactor(multiply(a.factor, b.factor), a.exponent + b.exponent,
-                         a.denominator * b.denominator)
+    return _DyadicFactor(
+        multiply(a.factor, b.factor), a.exponent + b.exponent,
+        a.denominator * b.denominator
+    )
 end
 
 function _sum_out(::_Dyadic, f::_DyadicFactor, v::Symbol)
@@ -469,8 +501,10 @@ function _sum_out(::_Dyadic, f::_DyadicFactor, v::Symbol)
 end
 
 function _project(::_Dyadic, f::_DyadicFactor, keep::Vector{Symbol})
-    return _DyadicFactor(marginalize(f.factor, setdiff(f.factor.vars, keep)), f.exponent,
-                         f.denominator)
+    return _DyadicFactor(
+        marginalize(f.factor, setdiff(f.factor.vars, keep)), f.exponent,
+        f.denominator
+    )
 end
 
 function _reorder(::_Dyadic, f::_DyadicFactor, query)
@@ -478,7 +512,7 @@ function _reorder(::_Dyadic, f::_DyadicFactor, query)
 end
 
 # Whether the exact mass of `f` is zero: the evidence has probability exactly zero.
-_exactly_zero(f::_DyadicFactor) = iszero(sum(f.factor.table; init=big(0)))
+_exactly_zero(f::_DyadicFactor) = iszero(sum(f.factor.table; init = big(0)))
 
 # Each cell the Float64 nearest its exact share of the total (correct rounding). On a factor
 # graph the inputs are nonnegative (`_check_exact_entries`), so only an exact zero total is
@@ -486,16 +520,26 @@ _exactly_zero(f::_DyadicFactor) = iszero(sum(f.factor.table; init=big(0)))
 # the model has then checked the budget, and a negative exact cell is indeterminate, except
 # in a prior, which is returned as computed.
 function _normalized(::_Dyadic, f::_DyadicFactor, evidence)
-    total = sum(f.factor.table; init=big(0))
+    total = sum(f.factor.table; init = big(0))
     total < 0 &&
-        throw(IndeterminatePosteriorError(Dict{Symbol,Symbol}(evidence),
-                                          "the exact evidence mass is negative"))
+        throw(
+        IndeterminatePosteriorError(
+            Dict{Symbol, Symbol}(evidence),
+            "the exact evidence mass is negative"
+        )
+    )
     iszero(total) && _impossible(evidence)
-    p = _factor(f.factor.vars, f.factor.axes,
-                map(t -> BayesianNetworks._nearest_binary64(t, total), f.factor.table))
-    v = minimum(p.table; init=0.0)
+    p = _factor(
+        f.factor.vars, f.factor.axes,
+        map(t -> BayesianNetworks._nearest_binary64(t, total), f.factor.table)
+    )
+    v = minimum(p.table; init = 0.0)
     v < 0 && !_model_prior() &&
-        throw(IndeterminatePosteriorError(Dict{Symbol,Symbol}(evidence),
-                                          "a posterior cell is negative ($(v))"))
+        throw(
+        IndeterminatePosteriorError(
+            Dict{Symbol, Symbol}(evidence),
+            "a posterior cell is negative ($(v))"
+        )
+    )
     return p
 end
