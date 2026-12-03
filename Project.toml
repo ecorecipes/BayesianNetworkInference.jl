@@ -1,6 +1,6 @@
 name = "BayesianNetworkInference"
 uuid = "195c3fd5-7fa7-45ed-aaa0-a92a9a2fe9e5"
-version = "0.1.0"
+version = "0.1.1"
 authors = ["Simon Frost"]
 
 [deps]
