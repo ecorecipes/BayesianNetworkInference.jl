@@ -222,17 +222,14 @@ as an independent check on these exact answers.
 ## References
 
 ```@raw html
-<div id="refs" class="references csl-bib-body hanging-indent">
+<div id="refs" class="references csl-bib-body hanging-indent" style="margin-top: 0.75em;">
 ```
 
 ```@raw html
-<div id="ref-CliqueTrees" class="csl-entry">
+<div id="ref-CliqueTrees" class="csl-entry" style="padding-left: 2em; text-indent: -2em; margin-bottom: 0.75em; overflow-wrap: break-word;">
 ```
 
-Samuelson, Richard, and James Fairbanks. 2026.
-*CliqueTrees.jl: Tree Decompositions and
-Elimination Orderings in Julia*.
-<https://github.com/AlgebraicJulia/CliqueTrees.jl>.
+Samuelson, Richard, and James Fairbanks. 2026. *CliqueTrees.jl: Tree Decompositions and Elimination Orderings in Julia*. <https://github.com/AlgebraicJulia/CliqueTrees.jl>.
 
 ```@raw html
 </div>

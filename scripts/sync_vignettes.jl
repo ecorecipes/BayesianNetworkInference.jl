@@ -8,6 +8,10 @@ const VIG = joinpath(ROOT, "vignettes")
 const OUT = joinpath(ROOT, "docs", "src", "tutorials")
 const CHECK = "--check" in ARGS
 
+const CSL_REFS_STYLE = "margin-top: 0.75em;"
+const CSL_ENTRY_STYLE =
+    "padding-left: 2em; text-indent: -2em; margin-bottom: 0.75em; overflow-wrap: break-word;"
+
 function vignette_dirs()
     return sort(
         filter(readdir(VIG)) do d
@@ -39,6 +43,79 @@ function rewrite_sibling_links(text::AbstractString)
 end
 
 """
+Join wrapped continuation lines that begin with a Markdown ordered-list marker
+(`123.` or `123)`) onto the preceding prose line so Julia's `Markdown.parse` does
+not split the paragraph into a spurious `<ol start="123">` list.
+"""
+function fix_continuation_lists(text::AbstractString)
+    lines = collect(eachline(IOBuffer(text); keep = true))
+    isempty(lines) && return String(text)
+    out = String[]
+    for line in lines
+        line_clean = chomp(line)
+        m = match(r"^([ \t]*)(\d+)([.)])(?:[ \t]+|$)", line_clean)
+        if m !== nothing && !isempty(out)
+            indent, num, delim = m.captures[1], m.captures[2], m.captures[3]
+            prev_clean = chomp(out[end])
+            mp = match(r"^([ \t]*)(.*)$", prev_clean)
+            pindent, pbody = mp.captures[1], mp.captures[2]
+            is_plain_prev = !isempty(strip(pbody)) &&
+                !occursin(
+                r"^(?:#|\||>|[-*+][ \t]|\d+[.)](?:[ \t]|$)|<div\b|</div>|```|~~~|---|\*\*\*|___)",
+                pbody,
+            )
+            same_indent = indent == pindent && is_plain_prev
+            mbul = match(r"^([ \t]*[-*+][ \t]+)", prev_clean)
+            bullet_cont = mbul !== nothing &&
+                length(indent) == length(mbul.captures[1]) &&
+                (num != "1" || delim == ")")
+            is_intro_list = endswith(rstrip(prev_clean), ':') && num == "1"
+            if (same_indent || bullet_cont) && !is_intro_list
+                out[end] = prev_clean * " " * lstrip(line)
+                continue
+            end
+        end
+        push!(out, line)
+    end
+    return join(out)
+end
+
+"""
+Unwrap Pandoc CSL bibliography entries onto single lines, add inline hanging-indent
+and spacing styles, and ensure a `## References` heading precedes `<div id="refs">`.
+"""
+function format_csl_references(text::AbstractString)
+    s = replace(
+        text,
+        r"(<div\b[^>]*\bclass=\"[^\"]*\bcsl-entry\b[^\"]*\"[^>]*>)(.*?)(</div>)"s => function (blk)
+            m = match(
+                r"^(<div\b[^>]*\bclass=\"[^\"]*\bcsl-entry\b[^\"]*\"[^>]*>)(.*?)(</div>)$"s,
+                blk,
+            )
+            open_tag, body, close_tag = m.captures[1], m.captures[2], m.captures[3]
+            styled_open = occursin(r"\bstyle=", open_tag) ? open_tag :
+                replace(open_tag, r">$" => " style=\"$(CSL_ENTRY_STYLE)\">")
+            unwrapped = replace(strip(body), r"[ \t]*\r?\n[ \t]*" => " ")
+            return styled_open * "\n\n" * unwrapped * "\n\n" * close_tag
+        end,
+    )
+    mrefs = match(r"^[ \t]*(<div\b[^>]*\bid=\"refs\"[^>]*>)[ \t]*$"m, s)
+    if mrefs !== nothing
+        open_tag = mrefs.captures[1]
+        styled_refs = occursin(r"\bstyle=", open_tag) ? open_tag :
+            replace(open_tag, r">$" => " style=\"$(CSL_REFS_STYLE)\">")
+        before = rstrip(s[1:prevind(s, mrefs.offset)])
+        last_line = isempty(before) ? "" : last(split(before, '\n'))
+        prefix = occursin(r"^#{1,6}[ \t]+References\b"i, last_line) ? "" : "## References\n\n"
+        end_idx = mrefs.offset + lastindex(mrefs.match) - 1
+        after = end_idx < lastindex(s) ? s[nextind(s, end_idx):end] : ""
+        lead = isempty(before) ? (mrefs.offset > 1 ? "\n" : "") : before * "\n\n"
+        s = lead * prefix * styled_refs * after
+    end
+    return s
+end
+
+"""
 Make the raw HTML in Quarto's GitHub-flavoured Markdown readable by Documenter.
 
 Pandoc writes a div with attributes as raw HTML lines (the reference list's
@@ -54,7 +131,9 @@ function documenter_html(text::AbstractString)
     prose = IOBuffer()
     function flush_prose()
         s = String(take!(prose))
-        s = replace(s, r"<span[^>]*>(.*?)</span>"s => s"\1")
+        s = replace(s, r"</?span\b[^>]*>" => "")
+        s = format_csl_references(s)
+        s = fix_continuation_lists(s)
         s = replace(
             s,
             r"^[ \t]*(?:<div\b[^>]*>|</div>)[ \t]*$"m => tag -> "```@raw html\n" *
